@@ -162,7 +162,7 @@
             🐇 Yetişkini Çiftleştir ve Yavrulara Bak
           </button>
           <button id="btn-open-rad-germ" type="button" class="hidden btn-pulse w-full py-2 px-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition">
-            🧬 Zigot / Üreme Hücresi Laboratuvarını Aç
+            🧬 Sperm &amp; Yumurta (Üreme Hücresi) Laboratuvarını Aç
           </button>
           <button id="btn-open-meiosis" type="button" class="hidden btn-pulse w-full py-2 px-3 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-extrabold text-xs transition">
             🔬 Mayoz &amp; Parça Değişimi Simülasyonunu Aç
@@ -1092,7 +1092,7 @@
         ? "grid grid-cols-2 sm:grid-cols-5 gap-2 mb-3"
         : (state.sampleCount === 8 ? "grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3" : "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3");
       box.innerHTML = "";
-      const prefix = state.radMode === "body" ? "Embriyo" : "Zigot";
+      const prefix = state.radMode === "body" ? "Embriyo" : "Üreme Hücresi";
       for (let i = 0; i < state.sampleCount; i++) {
         const div = document.createElement("div");
         div.id = `tube-card-${i}`;
@@ -1133,7 +1133,7 @@
     function zapOneTube(idx) {
       const plan = state.tubePlans[idx];
       const card = document.getElementById(`tube-card-${idx}`);
-      const prefix = state.radMode === "body" ? "Embriyo" : "Zigot";
+      const prefix = state.radMode === "body" ? "Embriyo" : "Üreme Hücresi";
 
       if (plan.dna === "unchanged") {
         sfxNoChange();
@@ -1244,7 +1244,7 @@
       document.getElementById("stage-pill-2").className = "px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold";
       document.getElementById("stage-pill-3").className = "px-2 py-0.5 rounded bg-cyan-500/25 text-cyan-200 font-bold";
 
-      const prefix = state.radMode === "body" ? "Embriyo" : "Zigot";
+      const prefix = state.radMode === "body" ? "Embriyo" : "Üreme Hücresi";
       const activePlans = state.savedMidPlans || state.tubePlans;
       activePlans.forEach((plan, i) => {
         const card = document.getElementById(`tube-card-${i}`);
@@ -1278,8 +1278,8 @@
 
     document.getElementById("btn-open-rad-germ").addEventListener("click", () => {
       sfxClick(); state.radMode = "germ"; state.savedMidPlans = null;
-      document.getElementById("rad-badge").textContent = "🧬 AŞAMA 1B • ZİGOT / ÜREME HÜCRESİ DENEMESİ";
-      document.getElementById("rad-title").textContent = "Zigot Radyasyon & Anlık DNA İzleme İstasyonu";
+      document.getElementById("rad-badge").textContent = "🧬 AŞAMA 1B • SPERM & YUMURTA (ÜREME HÜCRESİ) DENEMESİ";
+      document.getElementById("rad-title").textContent = "Sperm & Yumurta (Üreme Hücresi) Radyasyon İstasyonu";
       resetRadModal(); radModal.classList.remove("hidden");
     });
 
@@ -1333,54 +1333,92 @@
       }
     });
 
+    let bodyBreedRound = 0;
     document.getElementById("btn-breed-body-fail").addEventListener("click", () => {
-      sfxClick(); showOnlyLabButton(null, "⏳ Yavrular doğuyor...");
-      showTimelapse("⏳ Yeni Nesil Doğuyor...", "Yavruların kulak ve yağ tabakası inceleniyor...", 1800, () => {
-        createRabbit({ x: -0.6, z: 1.25, scale: 0.56, shortEars: false, thickFat: false, coat: "white" });
-        createRabbit({ x: 0.4,  z: 1.35, scale: 0.56, shortEars: false, thickFat: false, coat: "white" });
-        createRabbit({ x: 1.1,  z: 0.95, scale: 0.56, shortEars: false, thickFat: false, coat: "white" });
+      sfxClick(); bodyBreedRound++;
+      showOnlyLabButton(null, `⏳ ${bodyBreedRound}. tur yavrular doğuyor...`);
+      showTimelapse(`⏳ ${bodyBreedRound}. Tur Yavrular Doğuyor...`, "Doğan yavruların kulak boyu ve yağ tabakası inceleniyor...", 1800, () => {
+        const offX = bodyBreedRound === 1 ? 0 : -0.5;
+        createRabbit({ x: -0.6 + offX, z: 1.25, scale: 0.56, shortEars: false, thickFat: false, coat: "white" });
+        createRabbit({ x: 0.4 + offX,  z: 1.35, scale: 0.56, shortEars: false, thickFat: false, coat: "white" });
+        createRabbit({ x: 1.1 + offX,  z: 0.95, scale: 0.56, shortEars: false, thickFat: false, coat: "white" });
         updatePopHud(1); sfxError();
-        showDialogue({
-          speaker: "mert", stepLabel: "Soru 1 • Neden Yavrulara Geçmedi?",
-          text: "Yok artık Baş Araştırmacım! Yetişkin tavşan kısa kulaklı ve kalın yağ tabakalıydı ama <strong>doğan tüm yavrular uzun kulaklı ve ince yağlı</strong> çıktı! Radyasyon DNA'yı değiştirdiğine göre bu özellik neden yavrulara aktarılamadı?",
-          choices: [
-            {
-              badge: "A",
-              label: "Embriyo gelişirken radyasyon yalnızca vücut (deri/kulak) hücrelerine denk geldi; üreme hücreleri etkilenmediği için kalıtsal olmadı.",
-              onSelect: () => {
-                recordAttempt("q1", true); sfxSuccess();
-                updateChecklist("body_mut", { done: true, unlockNext: "germ_mut" });
-                showQuizFeedback(true, "✓ <strong>Tam isabet Baş Araştırmacım!</strong> Vücut hücrelerindeki mutasyon o canlıda kalıcıdır ama <strong>üreme hücrelerine</strong> geçmediği sürece sonraki nesle aktarılmaz!", "elif");
-                setTimeout(() => {
-                  showOnlyLabButton("btn-open-rad-germ", "<strong>Aşama 1B:</strong> Üreme hücrelerine de işleyecek şekilde zigot aşamasında dene.");
+
+        if (bodyBreedRound === 1) {
+          showDialogue({
+            speaker: "mert", stepLabel: "Aşama 1A • 1. Tur Sonucu",
+            text: "Yok artık Baş Araştırmacım! Yetişkin tavşan kısa kulaklı ve kalın yağ tabakalıydı ama <strong>doğan tüm yavrular uzun kulaklı ve ince yağlı</strong> çıktı! Acaba Mayozda şansımıza denk gelmedi mi? Bir tur daha çiftleştirelim mi, yoksa nedenini mi araştıralım?",
+            choices: [
+              {
+                badge: "A",
+                label: "Belki ilk Mayozda şansımıza gelmedi; bir tur daha çiftleştirip deneyelim!",
+                onSelect: () => {
+                  showOnlyLabButton("btn-breed-body-fail", "<strong>2. Tur Deneme:</strong> Tekrar çiftleştirip Mayoz sonucunu gözlemle.");
                   showDialogue({
-                    speaker: "elif", stepLabel: "Aşama 1B • Zigot Aşamasına Geçiş",
-                    text: "İşte bu yüzden şimdi en baştaki tek hücre olan <strong>zigot aşamasında</strong> kontrollü deneme yapacağız ki oluşan mutasyon tüm vücut ve <strong>üreme hücrelerinde</strong> bulunsun. Zigot laboratuvarımız hazır Baş Araştırmacım, kontrol sizde — radyasyonu uygulayabiliriz.",
+                    speaker: "mert", stepLabel: "Aşama 1A • 2. Tur Hazırlığı",
+                    text: "Bence de Baş Araştırmacım, bu sefer kesin kısa kulaklısı çıkar! Kontrol sizde, 2. tur çiftleştirmeyi başlatabiliriz.",
                     hideNext: true
                   });
-                }, 2500);
+                }
+              },
+              {
+                badge: "B",
+                label: "Durun ekip, şansla ilgisi olmayabilir — bu mutasyonun neden geçmediğini hemen araştıralım!",
+                onSelect: () => askBodyMutationReason()
               }
-            },
-            {
-              badge: "B",
-              label: "Çünkü radyasyonla oluşan mutasyonlar hiçbir zaman yavrulara geçmez.",
-              onSelect: () => {
-                recordAttempt("q1", false); sfxError();
-                showQuizFeedback(false, "Mert, Baş Araştırmacımız seni deniyor! Üreme hücrelerinde oluşan mutasyonlar elbette sonraki nesillere aktarılır — burada mutasyonun <strong>hangi hücrede</strong> kaldığına dikkat edelim!", "elif", true);
-              }
-            },
-            {
-              badge: "C",
-              label: "Çünkü sadece soğuk buz koyarsak yavruya geçerdi.",
-              onSelect: () => {
-                recordAttempt("q1", false); sfxError();
-                showQuizFeedback(false, "Mert, Baş Araştırmacımız şaka yapıyor! Buzun sadece modifikasyon yaptığını ve asla kalıtsal olmadığını az önce kanıtladık. Burada mutasyonun hangi hücrede oluştuğuna bakalım!", "elif", true);
-              }
-            }
-          ]
-        });
+            ]
+          });
+        } else {
+          showDialogue({
+            speaker: "seda", stepLabel: "Aşama 1A • 2. Turda da Aynı Sonuç!",
+            text: "Baş Araştırmacım, 2. turda da <strong>tek bir tane bile kısa kulaklı yavru çıkmadı</strong>! Kaç tur denersek deneyelim sonuç değişmeyecek — sorun Mayoz şansında değil!",
+            onNext: () => askBodyMutationReason()
+          });
+        }
       });
     });
+
+    function askBodyMutationReason() {
+      showDialogue({
+        speaker: "mert", stepLabel: "Soru 1 • Neden Yavrulara Geçmedi?",
+        text: "Kafam iyice karıştı Baş Araştırmacım! Radyasyon bu yetişkin tavşanın DNA'sını değiştirdiğine ve kaç kez çiftleştirsek de yavrulara geçmediğine göre, <strong>sorun tam olarak ne</strong>?",
+        choices: [
+          {
+            badge: "A",
+            label: "Embriyo gelişirken radyasyon yalnızca deri/vücut hücrelerine denk geldi; üreme hücreleri (sperm/yumurta) etkilenmediği için kalıtsal olmadı.",
+            onSelect: () => {
+              recordAttempt("q1", true); sfxSuccess();
+              updateChecklist("body_mut", { done: true, unlockNext: "germ_mut" });
+              showQuizFeedback(true, "✓ <strong>Tam isabet Baş Araştırmacım!</strong> Vücut hücrelerindeki mutasyon o canlıda kalıcıdır ama <strong>üreme hücrelerine (sperm ve yumurtaya)</strong> geçmediği sürece sonraki nesle asla aktarılmaz!", "elif");
+              setTimeout(() => {
+                showOnlyLabButton("btn-open-rad-germ", "<strong>Aşama 1B:</strong> Doğrudan sperm ve yumurta (üreme) hücrelerinde kontrollü mutasyon dene.");
+                showDialogue({
+                  speaker: "elif", stepLabel: "Aşama 1B • Üreme Hücrelerine Geçiş",
+                  text: "O hâlde bu kez mutasyonu doğrudan <strong>üreme hücrelerinde (sperm ve yumurta)</strong> oluşturup dölleyelim ki doğacak yavrunun tüm hücrelerinde ve gelecek nesillerde bulunsun! Üreme hücresi laboratuvarımız hazır Baş Araştırmacım, kontrol sizde.",
+                  hideNext: true
+                });
+              }, 2600);
+            }
+          },
+          {
+            badge: "B",
+            label: "Çünkü radyasyonla oluşan mutasyonlar hiçbir zaman yavrulara geçmez.",
+            onSelect: () => {
+              recordAttempt("q1", false); sfxError();
+              showQuizFeedback(false, "Mert, Baş Araştırmacımız seni deniyor! Üreme hücrelerinde oluşan mutasyonlar elbette sonraki nesillere aktarılır — burada mutasyonun hangi hücrede kaldığına dikkat edelim!", "elif", true);
+            }
+          },
+          {
+            badge: "C",
+            label: "Çünkü sadece soğuk buz koyarsak yavruya geçerdi.",
+            onSelect: () => {
+              recordAttempt("q1", false); sfxError();
+              showQuizFeedback(false, "Mert, Baş Araştırmacımız şaka yapıyor! Buzun sadece modifikasyon yaptığını ve asla kalıtsal olmadığını az önce kanıtladık. Burada mutasyonun hangi hücrede oluştuğuna bakalım!", "elif", true);
+            }
+          }
+        ]
+      });
+    }
 
     // =========================================================================
     // AŞAMA 2 — SEVİNÇ ANİ + BAŞ ARAŞTIRMACI STRATEJİ KARARI + MAYOZ
@@ -1389,7 +1427,7 @@
       sfxSuccess();
       showDialogue({
         speaker: "mert", stepLabel: "Aşama 2 • Başardık! 🎉",
-        text: "YAŞASIN BAŞ ARAŞTIRMACIM, BAŞARDIK!! Nihayet zigot aşamasında kalıtsal soğuk direncine sahip, kısa kulaklı ve kalın yağ tabakalı <strong>Alfa-Kutup</strong> doğdu — üstelik bir <strong>erkek tavşan</strong>!",
+        text: "YAŞASIN BAŞ ARAŞTIRMACIM, BAŞARDIK!! Nihayet üreme hücrelerindeki mutasyonla kalıtsal soğuk direncine sahip, kısa kulaklı ve kalın yağ tabakalı <strong>Alfa-Kutup</strong> doğdu — üstelik bir <strong>erkek tavşan</strong>!",
         onNext: stage2_strategyChoice
       });
     }
