@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Evrim Arenası — Senaryo 1: Şifa-7 Laboratuvarı</title>
   <script src="./three.min.js"></script>
   <script>if (typeof THREE === "undefined") { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>'); }</script>
@@ -355,10 +355,30 @@
       .team-grid { grid-template-columns: 1fr; gap: 12px; }
       .char-head { flex-direction: row; text-align: left; }
       .char-avatar { width: 68px; height: 68px; }
-      .comms-avatar-wrap, .comms-avatar { width: 56px; height: 56px; }
       .dna-block { height: 28px; font-size: 12px; }
       .live-dna-card { display: none !important; }
-      .live-comms { bottom: 72px; left: 10px; right: 10px; max-width: none; }
+      .hud-top { top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; max-height: 27dvh; overflow-y: auto; align-items: flex-start; }
+      .hud-group { gap: 5px; }
+      .stat-pill { padding: 6px 9px; }
+      .icon-btn { min-height: 44px; padding: 8px 10px; touch-action: manipulation; }
+      .mini-banner { top: 29dvh; max-width: calc(100vw - 16px); border-radius: 16px; padding: 8px 12px; }
+      .live-comms { bottom: calc(19dvh + 16px + env(safe-area-inset-bottom)); left: 8px; right: 8px; max-width: none; max-height: 25dvh; overflow-y: auto; padding: 9px 10px; gap: 8px; }
+      .comms-avatar-wrap, .comms-avatar { width: 48px; height: 48px; }
+      .comms-text { font-size: clamp(14px, 4vw, 17px); }
+      .hud-bottom { bottom: calc(8px + env(safe-area-inset-bottom)); width: calc(100vw - 16px); max-height: 17dvh; overflow-y: auto; gap: 5px; }
+      .tool-btn { flex: 1 1 44%; justify-content: center; min-height: 44px; padding: 9px 10px; font-size: clamp(13px, 3.7vw, 16px); touch-action: manipulation; }
+      #checklist-panel { top: 29dvh; right: 8px; max-height: 22dvh; overflow-y: auto; }
+      #lab-toolbar { top: auto; bottom: calc(45dvh + 12px); left: 8px; width: min(250px, calc(100vw - 16px)); max-height: 18dvh; overflow-y: auto; }
+      .modal-backdrop { align-items: flex-start; padding: 8px; }
+      .modal-card { max-height: calc(100dvh - 16px); overflow-y: auto; }
+      button { min-height: 44px; touch-action: manipulation; }
+    }
+    @media (max-height: 760px) {
+      .hud-top { max-height: 28dvh; overflow-y: auto; }
+      .live-comms { max-height: 23dvh; overflow-y: auto; }
+      .hud-bottom { max-height: 18dvh; overflow-y: auto; }
+      .live-dna-card { display: none !important; }
+      .modal-card { max-height: calc(100dvh - 12px); overflow-y: auto; }
     }
   </style>
 </head>
@@ -515,7 +535,7 @@
       <div class="modal-badge danger">OTOPSİ • KOLONİ YOK OLDU</div>
       <h2 id="otopsi-title" class="modal-title">Hepsi Yok Oldu!</h2>
       <div id="otopsi-pills" class="visual-pills"></div>
-      <div class="dna-compare-box">
+      <div id="otopsi-dna-compare" class="dna-compare-box">
         <div style="font-size:12px;color:var(--sky);font-weight:800;margin-bottom:8px;">🧬 MİKROSKOP DNA KARŞILAŞTIRMASI</div>
         <div id="otopsi-dna-list"></div>
       </div>
@@ -629,10 +649,10 @@
           setTimeout(() => { if (this.mod !== 'sessiz') this.ton(f + (Math.random() * 14 - 7), 0.065, 'triangle', 0.045); }, i * 75);
         });
       }
-      replikOynat(kim, metin, replikId, onBitis = null) {
+      replikOynat(kim, metin, replikId, onBitis = null, onIlerleme = null, zorlaTts = false) {
         this.sustur();
         if (this.mod === 'sessiz') { if (onBitis) setTimeout(onBitis, 1800); return; }
-        if (this.mod === 'tts' && window.speechSynthesis) {
+        if ((this.mod === 'tts' || zorlaTts) && window.speechSynthesis) {
           try {
             const u = new SpeechSynthesisUtterance(metin);
             const k = KARAKTERLER[kim] || KARAKTERLER.elif;
@@ -640,8 +660,9 @@
             u.voice = k.cinsiyet === 'erkek' ? this.erkekSes : this.kadinSes;
             u.pitch = kim === 'seda' ? 1.15 : (kim === 'mert' ? 0.92 : 1.04);
             u.rate = kim === 'seda' ? 1.12 : 1.02;
-            u.onend = () => { if (onBitis) onBitis(); };
-            u.onerror = () => { if (onBitis) onBitis(); };
+            u.onboundary = (e) => { if (onIlerleme) onIlerleme(e.charIndex); };
+            u.onend = () => { if (onIlerleme) onIlerleme(metin.length); if (onBitis) onBitis(); };
+            u.onerror = () => { if (onIlerleme) onIlerleme(metin.length); if (onBitis) onBitis(); };
             window.speechSynthesis.speak(u);
             return;
           } catch (_) {}
@@ -650,9 +671,14 @@
           const qs = window.location.protocol === 'file:' ? '' : '?v=7'; const audio = new Audio(`./assets/sesler/${replikId}.mp3${qs}`);
           this.aktifAudio = audio;
           let bitti = false;
-          audio.onended = () => { bitti = true; if (onBitis) onBitis(); };
-          audio.onerror = () => { if (!bitti) { bitti = true; this.konusmaTinisi(kim); if (onBitis) setTimeout(onBitis, 1800); } };
-          audio.play().catch(() => { if (!bitti) { bitti = true; this.konusmaTinisi(kim); if (onBitis) setTimeout(onBitis, 1800); } });
+          audio.ontimeupdate = () => {
+            if (onIlerleme && Number.isFinite(audio.duration) && audio.duration > 0) {
+              onIlerleme(Math.floor((audio.currentTime / audio.duration) * metin.length));
+            }
+          };
+          audio.onended = () => { bitti = true; if (onIlerleme) onIlerleme(metin.length); if (onBitis) onBitis(); };
+          audio.onerror = () => { if (!bitti) { bitti = true; if (onIlerleme) onIlerleme(metin.length); this.konusmaTinisi(kim); if (onBitis) setTimeout(onBitis, 1800); } };
+          audio.play().catch(() => { if (!bitti) { bitti = true; if (onIlerleme) onIlerleme(metin.length); this.konusmaTinisi(kim); if (onBitis) setTimeout(onBitis, 1800); } });
         } else {
           this.konusmaTinisi(kim);
           if (onBitis) setTimeout(onBitis, 1800);
@@ -763,7 +789,7 @@
     }
 
     let commsHideTimer = null;
-    function canliKonus(kim, metin, replikId = null, sureMs = 5400) {
+    function canliKonus(kim, metin, replikId = null, sureMs = 5400, onBitis = null, zorlaTts = false) {
       const k = KARAKTERLER[kim] || KARAKTERLER.elif;
       const dock = document.getElementById('live-comms');
       document.getElementById('comms-img').src = k.img;
@@ -771,8 +797,20 @@
       document.getElementById('comms-text').textContent = metin;
       dock.className = `live-comms ${kim} show speaking`;
       clearTimeout(commsHideTimer);
-      ses.replikOynat(kim, metin, replikId, () => dock.classList.remove('speaking'));
-      commsHideTimer = setTimeout(() => { dock.classList.remove('speaking'); dock.classList.remove('show'); }, sureMs);
+      let tamamlandi = false;
+      ses.replikOynat(kim, metin, replikId, () => {
+        if (tamamlandi) return;
+        tamamlandi = true;
+        dock.classList.remove('speaking');
+        if (onBitis) {
+          clearTimeout(commsHideTimer);
+          dock.classList.remove('show');
+          onBitis();
+        }
+      }, null, zorlaTts);
+      if (!onBitis) {
+        commsHideTimer = setTimeout(() => { dock.classList.remove('speaking'); dock.classList.remove('show'); }, sureMs);
+      }
     }
 
     // =========================================================================
@@ -792,7 +830,6 @@
       OLU_KALMA: 0.75,
       BESIN_YARICAP: 3.1,
       BESIN_CEKIM: 6.2,
-      BESIN_CARPANI: 2.6,
       BESIN_ENERJI: 10,
       BESIN_OMRU: 15,
       MAKS_BESIN: 4,
@@ -950,6 +987,9 @@
         this.felaketAni = KURALLAR.DOGRULAMA_SURESI;
         this._dogrulamaBeklemeBasladi = false;
         this._dogrulamaSonrasiZaman = 0;
+        this._dogrulamaBesinUyarisiGosterildi = false;
+        this._dogrulamaDiyalogBitti = true;
+        this._dogrulamaGecisiBekliyor = false;
         this.sicaklik = KURALLAR.NORMAL_SICAKLIK;
         this.besinler = [];
         this.hucreler = [];
@@ -1080,6 +1120,28 @@
       get enzimKalanSure() {
         return ['buyume', 'dogrulama', 'bagirsak_test'].includes(this.phase) && this.dalgaNo === 0
           ? Math.max(0, this.felaketAni - this.zaman) : 0;
+      }
+
+      bolunmeBesiniBul(hucre) {
+        let yakinBesin = null, enYakin = KURALLAR.BESIN_YARICAP;
+        for (const b of this.besinler) {
+          if (!(b.enerji > 0)) continue;
+          const d = Math.hypot(b.x - hucre.x, b.z - hucre.z);
+          if (d <= enYakin) { enYakin = d; yakinBesin = b; }
+        }
+        return yakinBesin;
+      }
+
+      besinliBolunebilirHucreVarMi() {
+        return this.hucreler.length < KURALLAR.MAKS_NUFUS
+          && this.hucreler.some((c) => c.state === 'canli' && c.gen.tip !== 'zararli' && this.bolunmeBesiniBul(c));
+      }
+
+      dogrulamaGecisiniBitir() {
+        if (!this._dogrulamaGecisiBekliyor || !this._dogrulamaDiyalogBitti) return;
+        this._dogrulamaGecisiBekliyor = false;
+        this.phase = 'donduruldu';
+        if (this.onDogrulamaGecti) this.onDogrulamaGecti();
       }
 
       adim(dt) {
@@ -1218,6 +1280,7 @@
           // Hareket & Besin Çekimi
           let yakinBesin = null, enYakin = KURALLAR.BESIN_CEKIM;
           for (const b of this.besinler) {
+            if (!(b.enerji > 0)) continue;
             const d = Math.hypot(b.x - c.x, b.z - c.z);
             if (d < enYakin) { enYakin = d; yakinBesin = b; }
           }
@@ -1247,18 +1310,16 @@
 
           // Mitoz Bölünme
           const bolunebilir = ['buyume', 'karisik_gozlem', 'beta_krizi', 'dogrulama', 'bagirsak_test'].includes(this.phase);
-          if (bolunebilir && c.gen.tip !== 'zararli' && this.hucreler.length + yeniDoganlar.length < KURALLAR.MAKS_NUFUS) {
+          const mitozBesini = this.bolunmeBesiniBul(c);
+          if (bolunebilir && c.gen.tip !== 'zararli' && mitozBesini && this.hucreler.length + yeniDoganlar.length < KURALLAR.MAKS_NUFUS) {
             let oran = KURALLAR.BOLUNME_OLASILIGI;
             if (c.gen.tip === 'patojen') oran = this.aktifKapEsasMi ? 0.06 : 0.42;
             else if (this.phase === 'beta_krizi') oran = 0.45;
-            else if (yakinBesin && enYakin <= KURALLAR.BESIN_YARICAP) oran *= KURALLAR.BESIN_CARPANI;
             if (this.miniMod === 'ekstra_isi') oran *= 0.28; // 41°C\'de çoğalma belirgin şekilde yavaşlar!
             if (this.miniMod === 'yuksek_isi_45') oran *= 0.04; // 45°C'de neredeyse hiç çoğalamazlar!
 
             if (Math.random() < oran * adimDt) {
-              if (yakinBesin && enYakin <= KURALLAR.BESIN_YARICAP && c.gen.tip !== 'patojen') {
-                yakinBesin.enerji = Math.max(0, yakinBesin.enerji - 0.5);
-              }
+              mitozBesini.enerji = Math.max(0, mitozBesini.enerji - 0.5);
               const aci = Math.random() * Math.PI * 2;
               yeniDoganlar.push({
                 x: c.x + Math.cos(aci) * 0.45, z: c.z + Math.sin(aci) * 0.45,
@@ -1316,13 +1377,21 @@
             this._dogrulamaBeklemeBasladi = true;
             this._dogrulamaSonrasiZaman = this.zaman;
             this.dalgaYaricap = KURALLAR.ARENA_YARICAP + 1.5;
-            canliKonus('elif', 'Harika! Enzim dalgası geçti ama hiçbiri ölmedi, mitozla güvenle çoğalmaya devam ediyorlar!', 'dogrulama_basarili', 5200);
+          }
+          if (!this._dogrulamaBesinUyarisiGosterildi && this.besinliBolunebilirHucreVarMi()) {
+            this._dogrulamaBesinUyarisiGosterildi = true;
+            this._dogrulamaDiyalogBitti = false;
+            canliKonus('elif', 'Harika! Enzim dalgası geçti ama hiçbiri ölmedi, mitozla güvenle çoğalmaya devam ediyorlar!', 'dogrulama_basarili', 5200, () => {
+              this._dogrulamaDiyalogBitti = true;
+              this.dogrulamaGecisiniBitir();
+            });
             const mb = document.getElementById('mini-banner');
             mb.className = 'mini-banner show';
             mb.textContent = '✅ ENZİMLERE DAYANDILAR! Çoğalmaya devam ediyorlar...';
-          } else if (this.zaman - this._dogrulamaSonrasiZaman >= 5.5) {
-            this.phase = 'donduruldu';
-            if (this.onDogrulamaGecti) this.onDogrulamaGecti();
+          }
+          if (this.zaman - this._dogrulamaSonrasiZaman >= 5.5) {
+            this._dogrulamaGecisiBekliyor = true;
+            this.dogrulamaGecisiniBitir();
           }
         }
 
@@ -1666,6 +1735,7 @@
       kapTestDurumu: { alfa: null, gama: null }, // null | 'etkisiz' | 'esas'
       esasBulundu: false,
       dondurmaAcildi: false,
+      heatDnaSpoiler: false,
     };
 
     try { JSON.parse(localStorage.getItem('evrimArenasi_s1_v2_defter') || '[]').forEach((k) => state.acikDefter.add(k)); } catch (_) {}
@@ -1694,6 +1764,7 @@
     let sahneBitisCb = null;
 
     function araSahneBaslat(baslik, rozet, rozetTip, pilller, adimlar, onBitis) {
+      ses.sustur();
       document.getElementById('hud-bottom').style.display = 'none';
       document.getElementById('sahne-badge').textContent = rozet;
       document.getElementById('sahne-badge').className = 'modal-badge ' + (rozetTip || '');
@@ -1706,6 +1777,7 @@
     }
 
     function araSahneIleri() {
+      ses.sustur();
       if (sahneKuyruk.length === 0) {
         document.getElementById('modal-sahne').classList.remove('open');
         if (sahneBitisCb) { const cb = sahneBitisCb; sahneBitisCb = null; cb(); }
@@ -1713,14 +1785,26 @@
       }
       const adim = sahneKuyruk.shift();
       const k = KARAKTERLER[adim.kim] || KARAKTERLER.elif;
+      const metinEl = document.getElementById('sahne-metin');
+      const pillsEl = document.getElementById('sahne-pills');
+      const pillSirasi = adim.pillGuncelleSirasiyla;
       document.getElementById('sahne-img').src = k.img;
       document.getElementById('sahne-kim').textContent = k.ad;
       document.getElementById('sahne-kim').style.color = adim.kim === 'mert' ? 'var(--orange)' : (adim.kim === 'seda' ? 'var(--purple)' : 'var(--cyan)');
       document.getElementById('sahne-speaker-card').style.borderColor = adim.kim === 'mert' ? 'var(--orange)' : (adim.kim === 'seda' ? 'var(--purple)' : 'var(--cyan)');
-      document.getElementById('sahne-metin').textContent = `"${adim.metin}"`;
-      if (adim.pillGuncelle) {
-        document.getElementById('sahne-pills').innerHTML = adim.pillGuncelle.map((p) => `<span class="v-pill ${p.cls || 'ok'}">${p.txt}</span>`).join('');
+      metinEl.textContent = pillSirasi ? '"' : `"${adim.metin}"`;
+      if (adim.pillGuncelle && !pillSirasi) {
+        pillsEl.innerHTML = adim.pillGuncelle.map((p) => `<span class="v-pill ${p.cls || 'ok'}">${p.txt}</span>`).join('');
       }
+      const replikIlerleme = pillSirasi ? (konum) => {
+        metinEl.textContent = `"${adim.metin.slice(0, konum)}"`;
+        const gorunenPiller = adim.pillGuncelle.filter((_, i) => konum >= adim.metin.indexOf(pillSirasi[i]));
+        pillsEl.innerHTML = gorunenPiller.map((p) => `<span class="v-pill ${p.cls || 'ok'}">${p.txt}</span>`).join('');
+      } : null;
+      const replikBitti = pillSirasi ? () => {
+        metinEl.textContent = `"${adim.metin}"`;
+        pillsEl.innerHTML = adim.pillGuncelle.map((p) => `<span class="v-pill ${p.cls || 'ok'}">${p.txt}</span>`).join('');
+      } : null;
 
       const footer = document.getElementById('sahne-footer');
       if (adim.ozelButonlar) {
@@ -1740,19 +1824,20 @@
         document.getElementById('btn-sahne-ileri').addEventListener('click', araSahneIleri);
       }
 
-      ses.replikOynat(adim.kim, adim.metin, adim.replikId);
+      ses.replikOynat(adim.kim, adim.metin, adim.replikId, replikBitti, replikIlerleme);
     }
 
     // Simülasyon Geri Çağırımları
+    let betaRadyasyonKonusmasiBitti = true;
+    let betaSonucBekliyor = false;
     sim.onIlkZararli = () => canliKonus('elif', 'Bak! UV değenlerin çoğu zararlı mutasyon geçiriyor, sabırla arayalım!', 'uv_zararli', 4800);
     sim.onFarkliMutant = () => {
       ses.mutasyon();
-      canliKonus('seda', 'İnanılmaz! Süper mutantlarımız var!', 'uv_farkli_tip', 2800);
-      setTimeout(() => {
+      canliKonus('seda', 'İnanılmaz! Süper mutantlarımız var!', 'uv_farkli_tip', 2800, () => {
         if (sim.phase === 'buyume') {
           canliKonus('elif', 'Durun, ama bunlar birbirinden farklı mutantlar!', 'uv_farkli_tip_2', 3600);
         }
-      }, 2500);
+      });
       if (sim.istatistik.ornekMutantDna) canliDnaGuncelle(sim.istatistik.ornekMutantDna, 'Farklı Mutant!', '#ffd166', DIRENC_GEN_INDEKS);
     };
     sim.onDalgaBasladi = (faz) => {
@@ -1782,6 +1867,10 @@
       );
     };
     sim.onBetaYokOldu = () => {
+      if (!betaRadyasyonKonusmasiBitti) {
+        betaSonucBekliyor = true;
+        return;
+      }
       document.getElementById('alarm-overlay').classList.remove('active');
       document.getElementById('mini-banner').className = 'mini-banner';
       deftereEkle('eleme');
@@ -1876,13 +1965,14 @@
       araSahneBaslat(
         'Üç Farklı Renkte Mutant Hayatta Kaldı!',
         '❄️ PETRİ KABI DONDURULDU', 'gold',
-        [{ txt: '🟠 Turuncu Mutant', cls: 'gold' }, { txt: '🔴 Kızıl Mutant', cls: 'warn' }, { txt: '🟢 Zümrüt Mutant', cls: 'ok' }],
+        [],
         [
           { kim: 'elif', replikId: 'dondur_elif', metin: 'Petri kabını dondurdum! Süper mutantlarımız var ama bunlar birbirinden farklı mutantlar. Hiçbirini kaybetmeden inceleyelim!' },
           {
             kim: 'mert', replikId: 'dondur_mert',
             metin: 'Onlara kod adı verelim hocam! Turuncu olana Alfa, kızıl olana Beta, zümrüt olana Gama diyelim!',
             pillGuncelle: [{ txt: '🟠 Alfa (Turuncu)', cls: 'gold' }, { txt: '🔴 Beta (Kızıl)', cls: 'warn' }, { txt: '🟢 Gama (Zümrüt)', cls: 'ok' }],
+            pillGuncelleSirasiyla: ['Alfa', 'Beta', 'Gama'],
           },
           { kim: 'seda', replikId: 'dondur_seda', metin: 'Peki gerçekten hepsi dayanıklı mı? Aynı kapta büyütüp gözlemleyelim!', sonButon: '▶ Aynı Kapta Gözleme Başla' },
         ],
@@ -1955,6 +2045,9 @@
       const ad = tur === 'alfa' ? 'Alfa (Turuncu)' : 'Gama (Zümrüt)';
       sim.kapDogrulamaKur(tur, esasMi);
       oncekiFaz = 'dogrulama';
+      state.aktifArac = 'besin';
+      state.uvBasili = false;
+      sim.uvAyarla(false);
 
       const mb = document.getElementById('mini-banner');
       mb.className = 'mini-banner show';
@@ -2080,6 +2173,7 @@
       state.denenenler[strateji] = true;
       state.seciliStrateji = strateji;
       state.otopsiGosterildi = false;
+      state.heatDnaSpoiler = strateji === STRATEJILER.SICAKLIK;
       state.dondurmaAcildi = false;
       state.aktifArac = 'besin';
       state.uvBasili = false;
@@ -2090,7 +2184,7 @@
       render.kameraOdak(false);
 
       document.getElementById('hud-bottom').style.display = 'flex';
-      document.getElementById('live-dna-card').style.display = 'block';
+      document.getElementById('live-dna-card').style.display = state.heatDnaSpoiler ? 'none' : 'block';
       canliDnaGuncelle(TEMEL_DNA, 'Aynı', '#3ee6c4');
 
       document.getElementById('tool-besin').style.display = 'inline-flex';
@@ -2110,6 +2204,7 @@
     function miniDeneyBaslat(tip) {
       document.getElementById('modal-otopsi').classList.remove('open');
       state.aktifMiniDeney = tip;
+      state.heatDnaSpoiler = tip === 'ekstra_isi' || tip === 'yuksek_isi_45';
       state.otopsiGosterildi = false;
       oncekiFaz = 'buyume';
       sim.miniDeneyKur(tip);
@@ -2117,7 +2212,7 @@
 
       const mb = document.getElementById('mini-banner');
       mb.className = 'mini-banner show';
-      document.getElementById('live-dna-card').style.display = 'block';
+      document.getElementById('live-dna-card').style.display = state.heatDnaSpoiler ? 'none' : 'block';
       canliDnaGuncelle(TEMEL_DNA, 'Hâlâ Aynı!', '#ff8fa3');
 
       if (tip === 'bol_besin') {
@@ -2135,14 +2230,26 @@
       }
     }
 
+    function sicaklikDnaGeriBildiriminiGoster(neden, veri) {
+      if (!state.heatDnaSpoiler || neden !== 'sicaklik_etkisiz') return;
+      document.getElementById('otopsi-dna-compare').style.display = '';
+      document.getElementById('otopsi-pills').innerHTML = veri.rozetler.map((r) => `<span class="v-pill warn">${r}</span>`).join('');
+      document.getElementById('live-dna-card').style.display = 'block';
+      canliDnaGuncelle(TEMEL_DNA, 'DNA değişmedi', '#ff8fa3');
+      canliKonus(veri.kimKonusur, veri.replik, veri.replikId, 5200);
+      state.heatDnaSpoiler = false;
+    }
+
     function otopsiAc(zorlaNeden = null) {
       const neden = zorlaNeden || sim.istatistik.sonucNedeni || 'mitoz_klon';
       const veri = OTOPSI_SENARYOLARI[neden] || OTOPSI_SENARYOLARI.mitoz_klon;
+      const heatSpoilerHidden = state.heatDnaSpoiler && neden === 'sicaklik_etkisiz';
       document.getElementById('hud-bottom').style.display = 'none';
-      if (!zorlaNeden) canliKonus(veri.kimKonusur, veri.replik, veri.replikId, 5200);
+      if (!zorlaNeden && !heatSpoilerHidden) canliKonus(veri.kimKonusur, veri.replik, veri.replikId, 5200);
 
       document.getElementById('otopsi-title').textContent = veri.baslik;
-      document.getElementById('otopsi-pills').innerHTML = veri.rozetler.map((r) => `<span class="v-pill warn">${r}</span>`).join('');
+      document.getElementById('otopsi-pills').innerHTML = (heatSpoilerHidden ? veri.rozetler.filter((r) => !r.includes('DNA Değişimi')) : veri.rozetler).map((r) => `<span class="v-pill warn">${r}</span>`).join('');
+      document.getElementById('otopsi-dna-compare').style.display = heatSpoilerHidden ? 'none' : '';
 
       const dnaList = document.getElementById('otopsi-dna-list');
       if (neden === 'asiri_radyasyon' && sim.istatistik.ornekZararliDna) {
@@ -2183,6 +2290,7 @@
             ses.dogru(); btn.classList.add('correct');
             optBox.querySelectorAll('button').forEach((b) => { b.disabled = true; });
             fb.className = 'quiz-feedback show ok'; fb.textContent = '✅ ' + sec.ipucu;
+            sicaklikDnaGeriBildiriminiGoster(neden, veri);
             devamBtn.disabled = false; kilitNotu.textContent = 'Deftere kaydedildi!';
             deftereEkle(veri.defterAnahtar);
           } else if (sec.miniDeney) {
@@ -2196,6 +2304,7 @@
             butonlar.forEach((b) => { b.disabled = true; });
             let kalan = 3;
             fb.className = 'quiz-feedback show err'; fb.textContent = `❌ ${sec.ipucu} (${kalan} sn)`;
+            sicaklikDnaGeriBildiriminiGoster(neden, veri);
             const t = setInterval(() => {
               kalan--;
               if (kalan <= 0) {
@@ -2358,7 +2467,7 @@
         sim.sicaklik = 39.2;
         clearTimeout(betaIsiTimer);
         betaIsiTimer = setTimeout(() => {
-          if (sim.phase === 'beta_krizi' && sim.canliSayisi > 0) {
+          if (sim.phase === 'beta_krizi' && sim.canliSayisi > 0 && sim.besinliBolunebilirHucreVarMi()) {
             canliKonus('mert', 'Hocam bir işe yaramıyor, sayıları azalmıyor, hâlâ artmaya devam ediyor!', 'beta_isi_yanlis', 4600);
           }
         }, 2800);
@@ -2369,7 +2478,15 @@
         ses.radyasyon();
         e.currentTarget.disabled = true;
         if (sim.phase === 'beta_krizi') {
-          canliKonus('seda', 'Yüksek doz radyasyon veriliyor! Saldırgan Beta\'nın DNA\'sı parçalanıyor!', null, 3400);
+          betaRadyasyonKonusmasiBitti = false;
+          betaSonucBekliyor = false;
+          canliKonus('seda', 'Yüksek doz radyasyon veriliyor! Saldırgan Beta\'nın DNA\'sı parçalanıyor!', null, 3400, () => {
+            betaRadyasyonKonusmasiBitti = true;
+            if (betaSonucBekliyor) {
+              betaSonucBekliyor = false;
+              sim.onBetaYokOldu();
+            }
+          }, true);
         } else {
           canliKonus('seda', 'Tam güç radyasyon! Şimdi hepsi Örümcek Adam olacak!', 'rad_sok', 3400);
           if (sim.istatistik.ornekZararliDna) canliDnaGuncelle(sim.istatistik.ornekZararliDna, 'DNA Hasarlı!', '#ff4d6d');
@@ -2393,7 +2510,7 @@
         if (sim.phase === 'beta_krizi') {
           clearTimeout(betaBesinTimer);
           betaBesinTimer = setTimeout(() => {
-            if (sim.phase === 'beta_krizi' && sim.canliSayisi > 0) {
+            if (sim.phase === 'beta_krizi' && sim.canliSayisi > 0 && sim.besinliBolunebilirHucreVarMi()) {
               canliKonus('mert', 'İşe yaramıyor hocam, sayıları daha da artıyor!', 'beta_besin_yanlis', 4200);
             }
           }, 2800);
@@ -2461,16 +2578,17 @@
             const bitenTip = state.aktifMiniDeney;
             state.aktifMiniDeney = null;
             document.getElementById('mini-banner').className = 'mini-banner';
-            if (bitenTip === 'bol_besin') canliKonus('elif', 'Besin sadece sayıyı büyüttü ama hücrelere yeni bir savunma özelliği kazandırmadı. Demek ki eksik olan şey daha fazla yemek değil!', 'mini_besin_sonuc', 5400);
-            else if (bitenTip === 'yogun_sivi') canliKonus('elif', 'Yavaş yüzmeleri enzimden kaçmaya yetmedi! Demek ki çözüm dış ortamı yavaşlatmakta değil, bakterinin kendi genetik kodunda olmalı.', 'mini_jel_sonuc', 5400);
-            else if (bitenTip === 'ekstra_isi') canliKonus('elif', '41 derecede çoğalmaları bile yavaşladı! Sıcaklığı artırmak onlara direnç değil stres verdi, DNA yine değişmedi.', 'mini_isi_sonuc', 5600);
-            else if (bitenTip === 'yuksek_isi_45') canliKonus('elif', '45 derecede bakteriler iyice zorlanıp öldü! Fazla sıcaklık zararlıdır. Üstelik burada modifikasyon da yok; bakteri gibi ilkel canlıların DNA\'sı çok uzun olmadığı için gen işleyişinde farklılıklar ortaya çıkmıyor.', 'mini_45_sonuc', 7200);
-            setTimeout(() => {
+            let miniSonuc = null;
+            if (bitenTip === 'bol_besin') miniSonuc = ['Besin sadece sayıyı büyüttü ama hücrelere yeni bir savunma özelliği kazandırmadı. Demek ki eksik olan şey daha fazla yemek değil!', 'mini_besin_sonuc', 5400];
+            else if (bitenTip === 'yogun_sivi') miniSonuc = ['Yavaş yüzmeleri enzimden kaçmaya yetmedi! Demek ki çözüm dış ortamı yavaşlatmakta değil, bakterinin kendi genetik kodunda olmalı.', 'mini_jel_sonuc', 5400];
+            else if (bitenTip === 'ekstra_isi') miniSonuc = ['41 derecede çoğalmaları bile yavaşladı! Sıcaklığı artırmak onlara direnç değil stres verdi, DNA yine değişmedi.', 'mini_isi_sonuc', 5600];
+            else if (bitenTip === 'yuksek_isi_45') miniSonuc = ['45 derecede bakteriler iyice zorlanıp öldü! Fazla sıcaklık zararlıdır. Üstelik burada modifikasyon da yok; bakteri gibi ilkel canlıların DNA\'sı çok uzun olmadığı için gen işleyişinde farklılıklar ortaya çıkmıyor.', 'mini_45_sonuc', 7200];
+            if (miniSonuc) canliKonus('elif', miniSonuc[0], miniSonuc[1], miniSonuc[2], () => {
               otopsiAc(state.sonOtopsiNedeni);
               const fb = document.getElementById('otopsi-feedback');
               fb.className = 'quiz-feedback show err';
               fb.textContent = '🧪 Hipotezini test ettik ama sonuç yine hüsran! Şimdi DNA şeridine bakıp doğru nedeni seç.';
-            }, 1900);
+            });
           } else {
             state.denenenYanlislar.clear();
             setTimeout(() => otopsiAc(), 650);

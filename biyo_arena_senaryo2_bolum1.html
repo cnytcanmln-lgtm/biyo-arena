@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Biyo-Arena — Senaryo 2 / Bölüm 2.1: Buz Mucizesi (Kepler-9 Biyo-Kubbe)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -108,6 +108,27 @@
     .custom-scroll::-webkit-scrollbar { width: 6px; }
     .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 6px; }
     .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.45); border-radius: 6px; }
+
+    @media (max-width: 640px) {
+      #stage-wrap { width: 100%; height: 100dvh; }
+      #stage-wrap > header { top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; align-items: flex-start; }
+      #stage-wrap > header > div:first-child,
+      #stage-wrap > header > div:nth-child(2) { width: 100%; }
+      #stage-wrap > header > div:nth-child(2) { justify-content: flex-start; gap: 5px; }
+      #dialogue-dock { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; }
+      #dialogue-dock > div { padding: 10px; }
+      #speaker-avatar-wrap { width: 48px; height: 48px; }
+      #checklist-panel { top: 112px; right: 8px; width: min(280px, calc(100vw - 16px)); max-height: 23dvh; overflow-y: auto; }
+      #lab-toolbar { top: auto; bottom: calc(32dvh + 12px); left: 8px; width: min(240px, calc(100vw - 16px)); max-height: 24dvh; overflow-y: auto; }
+      #dna-modal, #intro-overlay, #summary-modal { align-items: flex-start; overflow-y: auto; }
+      #dna-modal > div, #intro-overlay > div, #summary-modal > div { max-height: calc(100dvh - 16px); overflow-y: auto; margin: auto 0; }
+      #stage-wrap button { min-height: 44px; touch-action: manipulation; }
+    }
+    @media (max-height: 760px) {
+      #dialogue-dock { max-height: 30dvh; overflow-y: auto; }
+      #lab-toolbar { max-height: 27dvh; overflow-y: auto; }
+      #dna-modal > div, #intro-overlay > div, #summary-modal > div { max-height: calc(100dvh - 12px); overflow-y: auto; }
+    }
   </style>
 </head>
 <body>
@@ -476,6 +497,7 @@
     let cachedVoices = [];
     let speakTimer = null;
     let currentUtter = null;
+    let speechGeneration = 0;
 
     const VOICE_PROFILES = {
       narrator: { pitch: 1.0,  rate: 1.02, gender: "any" },
@@ -524,10 +546,16 @@
     }
 
     function stopSpeech() {
+      speechGeneration++;
       if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
       try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      document.querySelectorAll("audio").forEach(audio => {
+        try { audio.pause(); audio.currentTime = 0; } catch (e) {}
+      });
+      currentUtter = null;
       setSpeakBtnState("idle");
     }
+    window.addEventListener("pagehide", stopSpeech);
 
     // Düzeltme: "karbondioksit (CO₂)" ifadesini iki kez "karbondioksit" okumaması için temizle!
     function cleanForSpeech(htmlText) {
@@ -543,20 +571,25 @@
         .trim();
     }
 
-    function speakLine(htmlText, speaker = "narrator", choices = null) {
+    function speakLine(htmlText, speaker = "narrator", choices = null, onComplete = null) {
+      const generation = ++speechGeneration;
       let fullText = cleanForSpeech(htmlText);
       if (choices && choices.length) {
         const opts = choices.map(c => `${c.badge ? c.badge + " seçeneği: " : ""}${cleanForSpeech(c.label)}`).join(". ");
         fullText = `${fullText}. ${opts}`;
       }
       lastSpoken = { text: fullText, speaker };
-      if (isMuted || !("speechSynthesis" in window) || !fullText) return;
+      if (isMuted || !("speechSynthesis" in window) || !fullText) {
+        if (onComplete) onComplete();
+        return;
+      }
       if (speakTimer) clearTimeout(speakTimer);
       try {
         window.speechSynthesis.cancel();
         window.speechSynthesis.resume();
       } catch (e) {}
       speakTimer = setTimeout(() => {
+        if (generation !== speechGeneration) return;
         try {
           const utter = new SpeechSynthesisUtterance(fullText);
           utter.lang = "tr-TR";
@@ -566,11 +599,23 @@
           utter.pitch = prof.pitch;
           utter.rate = prof.rate;
           utter.onstart = () => setSpeakBtnState("speaking");
-          utter.onend = () => setSpeakBtnState("idle");
-          utter.onerror = () => setSpeakBtnState("idle");
+          utter.onend = () => {
+            if (generation !== speechGeneration) return;
+            setSpeakBtnState("idle");
+            if (onComplete) onComplete();
+          };
+          utter.onerror = () => {
+            if (generation !== speechGeneration) return;
+            setSpeakBtnState("idle");
+            if (onComplete) onComplete();
+          };
           currentUtter = utter;
           window.speechSynthesis.speak(utter);
-        } catch (e) { setSpeakBtnState("idle"); }
+        } catch (e) {
+          if (generation !== speechGeneration) return;
+          setSpeakBtnState("idle");
+          if (onComplete) onComplete();
+        }
       }, 85);
     }
 
@@ -778,6 +823,17 @@
         ears.push(earPivot);
       });
 
+      const breathPuffs = [];
+      for (let i = 0; i < 3; i++) {
+        const puff = new THREE.Mesh(
+          new THREE.SphereGeometry(0.045, 7, 5),
+          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.28, depthWrite: false })
+        );
+        puff.visible = false;
+        root.add(puff);
+        breathPuffs.push(puff);
+      }
+
       const tail = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), darkPointMat);
       tail.position.set(-0.88, 0.44, 0);
       bodyGroup.add(tail);
@@ -799,6 +855,7 @@
         shadowMesh,
         headGroup,
         ears,
+        breathPuffs,
         backSaddleMat,
         icePackGroup,
         warmPackGroup,
@@ -911,9 +968,10 @@
 
       if (r.moveState === "idle") {
         // Sakin bekleme + arada etrafa kafa çevirme
-        r.bodyGroup.position.set(0, 0, 0);
+        const breathing = Math.sin(animTime * 2.1 + r.phase) * 0.018;
+        r.bodyGroup.position.set(0, breathing, 0);
         r.bodyGroup.rotation.z = 0;
-        r.bodyGroup.scale.set(1, 1, 1);
+        r.bodyGroup.scale.set(1, 1 + breathing * 0.45, 1);
         r.shadowMesh.scale.setScalar(1);
         r.headGroup.rotation.y = Math.sin(animTime * 1.3 + r.phase) * 0.16;
 
@@ -944,21 +1002,23 @@
           r.moveState = "hopping";
         }
       } else if (r.moveState === "hopping") {
-        // Hedefe doğru 2-3 doğal sıçrama adımıyla ilerle
+        // Hedefe doğru tek, yumuşak kalkış ve inişli doğal sıçrama
         r.hopT += r.isBaby ? 0.028 : 0.020;
         const t = Math.min(1, r.hopT);
-        r.x = r.startX + (r.destX - r.startX) * t;
-        r.z = r.startZ + (r.destZ - r.startZ) * t;
+        const travel = t * t * (3 - 2 * t);
+        r.x = r.startX + (r.destX - r.startX) * travel;
+        r.z = r.startZ + (r.destZ - r.startZ) * travel;
         r.root.position.x = r.x;
         r.root.position.z = r.z;
 
-        const hopArc = Math.abs(Math.sin(t * Math.PI * 2));
+        const hopArc = Math.sin(t * Math.PI);
         const hopH = hopArc * (r.isBaby ? 0.34 : 0.24);
+        const landing = Math.exp(-Math.pow((t - 0.94) / 0.06, 2));
         r.bodyGroup.position.y = hopH;
-        r.bodyGroup.rotation.z = Math.sin(t * Math.PI * 2) * 0.08;
-        const stretch = 1 + hopArc * 0.07;
-        const squash = 1 - hopArc * 0.04;
-        r.bodyGroup.scale.set(squash, stretch, squash);
+        r.bodyGroup.rotation.z = (1 - 2 * t) * 0.055;
+        const stretch = 1 + hopArc * 0.055 + landing * 0.06;
+        const squash = 1 - landing * 0.10;
+        r.bodyGroup.scale.set(squash, stretch - landing * 0.07, squash);
         r.shadowMesh.scale.setScalar(1 - hopArc * 0.22);
 
         if (t >= 1) {
@@ -973,12 +1033,24 @@
       animTime += 0.025;
 
       const allRabbits = [...adultRabbits, ...babyRabbits];
+      const isMinusFifteen = document.getElementById("temp-value").textContent.trim() === "-15 °C";
       allRabbits.forEach(r => {
         r.backSaddleMat.color.lerp(r.targetColor, 0.08);
         r.ears.forEach((ear, idx) => {
           ear.rotation.z = 0.28 + Math.sin(animTime * 2.1 + r.phase + idx) * 0.065;
         });
         updateRabbitRoam(r);
+        r.breathPuffs.forEach((puff, idx) => {
+          const cycle = ((animTime + r.phase * 0.35 + idx * 0.31) % 4.1 + 4.1) % 4.1;
+          const active = coldStormActive && isMinusFifteen && cycle < 0.72;
+          puff.visible = active;
+          if (active) {
+            const progress = cycle / 0.72;
+            puff.position.set(1.12 + progress * 0.34, 0.91 + progress * 0.17, (idx - 1) * 0.055);
+            puff.material.opacity = (1 - progress) * 0.28;
+            puff.scale.setScalar(0.65 + progress * 1.1);
+          }
+        });
       });
 
       snowMat.opacity += ((coldStormActive ? 0.88 : 0.0) - snowMat.opacity) * 0.05;
@@ -1072,6 +1144,7 @@
     }
 
     function showTimelapse(title, sub, durationMs, cb) {
+      stopSpeech();
       const banner = document.getElementById("timelapse-banner");
       document.getElementById("timelapse-title").textContent = title;
       document.getElementById("timelapse-sub").textContent = sub;
@@ -1086,6 +1159,7 @@
     // 4. DİYALOG & SAHNE MOTORU
     // =========================================================================
     function showDialogue({ speaker, stepLabel, text, choices = null, nextLabel = "Devam Et", onNext = null, hideNext = false }) {
+      stopSpeech();
       const meta = CHAR_META[speaker] || CHAR_META.narrator;
       const wrap = document.getElementById("speaker-avatar-wrap");
       const img = document.getElementById("speaker-avatar");
@@ -1144,7 +1218,7 @@
       }
     }
 
-    function showQuizFeedback(isGood, htmlMsg, speakerForVoice = "elif", withElifAvatar = false) {
+    function showQuizFeedback(isGood, htmlMsg, speakerForVoice = "elif", withElifAvatar = false, onSpeechEnd = null) {
       const fb = document.getElementById("quiz-feedback");
       fb.classList.remove("hidden");
       fb.className = "mb-2.5 p-2.5 rounded-xl text-xs leading-relaxed border flex items-start gap-2.5 " + (
@@ -1157,7 +1231,7 @@
       } else {
         fb.innerHTML = `<div>${htmlMsg}</div>`;
       }
-      speakLine(htmlMsg, speakerForVoice);
+      speakLine(htmlMsg, speakerForVoice, null, onSpeechEnd);
     }
 
     // =========================================================================
@@ -1714,8 +1788,11 @@
               recordAttempt("q3", true);
               sfxSuccess();
               updateChecklist("breed_fail", { done: true });
-              showQuizFeedback(true, "✓ <strong>Mükemmel sentez Baş Araştırmacım!</strong> Mutasyonda genin <em>yapısı</em> değişir; modifikasyonda ise sadece genin <em>işleyişi</em> değişir ve asla kalıtsal değildir!", "elif");
-              setTimeout(showSummary, 2500);
+              const nextWrap = document.getElementById("next-wrap");
+              nextWrap.classList.remove("hidden");
+              document.getElementById("btn-next-label").textContent = "Devam Et";
+              document.getElementById("btn-next").onclick = () => { stopSpeech(); showSummary(); };
+              showQuizFeedback(true, "✓ <strong>Mükemmel sentez Baş Araştırmacım!</strong> Mutasyonda genin <em>yapısı</em> değişir; modifikasyonda ise sadece genin <em>işleyişi</em> değişir ve asla kalıtsal değildir!", "elif", false, showSummary);
             }
           },
           {
@@ -1732,6 +1809,8 @@
     }
 
     function showSummary() {
+      stopSpeech();
+      document.getElementById("next-wrap").classList.add("hidden");
       document.getElementById("stat-correct").textContent = `${state.firstTryCorrect}/3`;
       document.getElementById("stat-prediction").textContent = state.playerPrediction;
       document.getElementById("summary-modal").classList.remove("hidden");
