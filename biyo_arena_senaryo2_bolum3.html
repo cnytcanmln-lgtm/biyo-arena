@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Biyo-Arena — Senaryo 2.3: Gizli Genin Sırrı</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #060d18; color: #f1f5f9; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    #stage-wrap { position: relative; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; background: radial-gradient(ellipse at 50% 35%, #17324a 0%, #091525 58%, #060d18 100%); }
+    #bg-dome { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.72) contrast(1.05); z-index: 1; }
+    #frost-overlay { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .8s ease; background: radial-gradient(circle, transparent 38%, rgba(56,189,248,.45) 100%); box-shadow: inset 0 0 95px rgba(186,230,253,.5); }
+    #frost-overlay.active { opacity: 1; }
+    #three-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 3; }
+    .glass-panel { background: rgba(9,18,34,.88); border: 1px solid rgba(56,189,248,.3); box-shadow: 0 12px 32px rgba(0,0,0,.45); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .ring-elif { border-color: #34d399; box-shadow: 0 0 18px rgba(52,211,153,.35); }
+    .ring-mert { border-color: #fbbf24; box-shadow: 0 0 18px rgba(251,191,36,.35); }
+    .ring-seda { border-color: #f472b6; box-shadow: 0 0 18px rgba(244,114,182,.35); }
+    .ring-kaan { border-color: #38bdf8; box-shadow: 0 0 18px rgba(56,189,248,.4); }
+    .ring-narrator { border-color: #a78bfa; box-shadow: 0 0 18px rgba(167,139,250,.35); }
+    #lab-panel { position: absolute; z-index: 20; top: 82px; left: 16px; width: min(360px, calc(100vw - 32px)); max-height: min(54vh, 500px); overflow: auto; overscroll-behavior: contain; }
+    #dialogue-dock { position: absolute; z-index: 22; bottom: 12px; left: 16px; right: 16px; display: flex; justify-content: center; pointer-events: none; }
+    #dialogue-card { width: min(930px, 100%); max-height: 34vh; overflow: auto; pointer-events: auto; }
+    #dream-modal, #intro-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; background: rgba(2,6,23,.88); backdrop-filter: blur(12px); }
+    .dream-cloud { border-radius: 48% 52% 42% 58% / 54% 46% 54% 46%; background: radial-gradient(ellipse at 35% 25%, rgba(255,255,255,.95), rgba(191,219,254,.78) 50%, rgba(167,139,250,.32)); box-shadow: 0 0 40px rgba(196,181,253,.35); }
+    .pea-character { min-width: 90px; min-height: 90px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; font-weight: 900; box-shadow: inset -10px -12px 20px rgba(0,0,0,.18), 0 8px 18px rgba(0,0,0,.25); }
+    .punnett-grid { display: grid; grid-template-columns: 32px repeat(2, minmax(0, 1fr)); gap: 6px; align-items: center; }
+    .punnett-head { text-align: center; color: #bae6fd; font-size: 12px; font-weight: 900; }
+    .punnett-side { text-align: center; color: #c4b5fd; font-size: 12px; font-weight: 900; }
+    .punnett-grid input { width: 100%; min-width: 0; min-height: 48px; text-align: center; text-transform: uppercase; font-weight: 900; font-size: 18px; border-radius: 12px; border: 1px solid rgba(56,189,248,.5); background: rgba(2,6,23,.8); color: white; outline: none; }
+    .punnett-grid input:focus { border-color: #67e8f9; box-shadow: 0 0 0 2px rgba(34,211,238,.18); }
+    .clickable-scene { cursor: crosshair; }
+    .hit-target { min-height: 44px; touch-action: manipulation; }
+    .hidden { display: none !important; }
+    .fade-in { animation: fadeIn .32s ease-out both; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 640px) {
+      #stage-wrap { width: 100%; }
+      #stage-wrap > header { left: 7px; right: 7px; top: max(7px, env(safe-area-inset-top)); align-items: flex-start; max-height: 17dvh; overflow: auto; }
+      #stage-wrap > header > div:first-child { max-width: 100%; }
+      #stage-wrap > header > div:nth-child(2) { gap: 5px; }
+      #lab-panel { top: calc(max(7px, env(safe-area-inset-top)) + 94px); left: 8px; width: min(320px, calc(100vw - 16px)); max-height: 39dvh; padding: 10px !important; }
+      #dialogue-dock { left: 8px; right: 8px; bottom: calc(7px + env(safe-area-inset-bottom)); }
+      #dialogue-card { max-height: 34dvh; }
+      #dialogue-card > div { gap: 9px; padding: 10px; }
+      #speaker-avatar-wrap { width: 48px; height: 48px; }
+      #speaker-avatar-wrap > span { font-size: 23px; }
+      #dialogue-text { font-size: 12px; }
+      #intro-overlay > div, #dream-modal > div { max-height: calc(100dvh - 16px); overflow-y: auto; }
+      #intro-portraits img { width: 52px; height: 52px; }
+      .pea-character { min-width: 68px; min-height: 68px; font-size: 25px; }
+      .hit-target { min-height: 46px; }
+    }
+    @media (max-height: 760px) and (min-width: 641px) {
+      #lab-panel { max-height: 48vh; }
+      #dialogue-card { max-height: 29vh; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <img id="bg-dome" alt="Kepler-9 Bio-Dome" />
+    <div id="frost-overlay"></div>
+    <canvas id="three-canvas" aria-label="Kepler-9 Biyo-Kubbe üç boyutlu tavşan sahnesi"></canvas>
+
+    <header class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <div class="glass-panel rounded-xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+        <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></div>
+        <div><div class="text-[10px] sm:text-[11px] uppercase tracking-wider text-cyan-300 font-bold">BİYO-ARENA • SENARYO 2 / BÖLÜM 2.3</div><div class="text-xs sm:text-sm font-bold text-white">Gizli Genin Sırrı</div></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+        <div class="glass-panel rounded-xl px-2.5 py-1.5 text-[10px] sm:text-xs font-bold"><span class="text-slate-400">AŞAMA:</span> <span id="stage-label" class="text-cyan-200">Hazırlık</span></div>
+        <div class="glass-panel rounded-xl px-2.5 py-1.5 text-[10px] sm:text-xs font-bold"><span class="text-slate-400">KUBBE:</span> <span id="temp-value" class="text-emerald-300">25 °C</span></div>
+        <button id="btn-mute" type="button" class="hit-target glass-panel rounded-xl px-3 py-1.5 text-xs font-bold text-slate-200">🔊 Ses</button>
+        <a href="index.html" class="hit-target glass-panel rounded-xl px-3 py-1.5 text-xs font-bold text-slate-200 inline-flex items-center">← Portal</a>
+      </div>
+    </header>
+
+    <aside id="lab-panel" class="glass-panel rounded-2xl p-3.5 fade-in" aria-live="polite"></aside>
+
+    <section id="dialogue-dock">
+      <div id="dialogue-card" class="glass-panel rounded-2xl border-cyan-400/35 p-3.5 sm:p-4">
+        <div class="flex items-start gap-3 sm:gap-4">
+          <div id="speaker-avatar-wrap" class="shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 ring-narrator bg-slate-900 flex items-center justify-center">
+            <img id="speaker-avatar" alt="Konuşmacı" class="w-full h-full object-cover hidden" />
+            <span id="speaker-emoji" class="text-3xl">🛰️</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <div class="flex items-center gap-2"><span id="speaker-name" class="text-xs sm:text-sm font-extrabold text-violet-300">Görev Kaydı</span><span id="speaker-role" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">Kepler-9 Biyo-Kubbe</span></div>
+              <div class="flex items-center gap-2"><button id="btn-replay-voice" type="button" class="hit-target text-[10px] px-2 py-1 rounded-md bg-cyan-500/20 text-cyan-200 font-bold">🗣️ Dinle</button><span id="step-indicator" class="text-[10px] font-bold text-slate-400">Bölüm 2.3</span></div>
+            </div>
+            <p id="dialogue-text" class="text-xs sm:text-sm text-slate-100 leading-relaxed mb-2"></p>
+            <div id="choices-container" class="space-y-1.5"></div>
+            <div id="next-wrap" class="flex justify-end mt-2"><button id="btn-next" type="button" class="hit-target px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs sm:text-sm">Devam Et →</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="intro-overlay">
+      <div class="glass-panel rounded-3xl max-w-2xl w-full p-5 sm:p-8 text-center border-cyan-400/45 space-y-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold">🧬 BİYO-ARENA • SENARYO 2 / BÖLÜM 2.3</div>
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-white">Gizli Genin Sırrı</h1>
+        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Baş Araştırmacım, Kepler-9 kolonisini kalıtımın ipuçlarıyla inceleyecek, gizli alelleri keşfedip genotipleri tarayacak, DNA'daki hasarı bilimsel kanıtla değerlendireceksin.</p>
+        <div id="intro-portraits" class="flex flex-wrap justify-center gap-2" aria-label="Araştırma ekibi"></div>
+        <p id="visual-load-note" class="text-[10px] text-slate-500">Ekip ve kubbe görselleri yükleniyor…</p>
+        <button id="btn-start-game" type="button" class="hit-target w-full sm:w-auto px-8 py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-sm sm:text-base">Bölüm 2.3'ü Başlat 🚀</button>
+      </div>
+    </div>
+
+    <div id="dream-modal" class="hidden">
+      <div class="glass-panel rounded-3xl max-w-2xl w-full p-5 sm:p-8 border-violet-400/50 text-center space-y-4">
+        <div class="text-xs font-extrabold uppercase tracking-widest text-violet-300">☁️ Mendel'in Hayal Dünyası</div>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-white">Sarı Bezelye <span class="text-amber-300">Ss</span></h2>
+        <div id="dream-content" class="dream-cloud mx-auto w-full max-w-lg min-h-44 p-5 flex flex-col items-center justify-center gap-4 text-slate-900"></div>
+        <p id="dream-caption" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+        <button id="btn-dream-next" type="button" class="hit-target px-6 py-3 rounded-xl bg-violet-500 hover:bg-violet-400 text-white font-extrabold text-sm">Nesilde ne olacağını gör →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CHAR_META = {
+      narrator: { name: "Görev Kaydı", role: "Kepler-9 Biyo-Kubbe", ring: "ring-narrator", emoji: "🛰️", color: "text-violet-300" },
+      elif: { name: "Dr. Elif", role: "Kıdemli Biyolog", ring: "ring-elif", emoji: "🧬", color: "text-emerald-300" },
+      kaan: { name: "Komutan Kaan", role: "Kepler-9 Görev Lideri", ring: "ring-kaan", emoji: "🧑‍✈️", color: "text-sky-300" },
+      mert: { name: "Asistan Mert", role: "Araştırma Asistanı", ring: "ring-mert", emoji: "🧑‍🔬", color: "text-amber-300" },
+      seda: { name: "Teknisyen Seda", role: "Laboratuvar Teknisyeni", ring: "ring-seda", emoji: "🧰", color: "text-pink-300" }
+    };
+    const AVATARS = {};
+    let activeStudioAudio = null, isMuted = false, speechGeneration = 0, lastSpoken = { text: "", speaker: "narrator" }, currentUtter = null;
+    let audioCtx = null;
+    function initAudio() { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); } if (audioCtx && audioCtx.state === "suspended") audioCtx.resume(); }
+    function playClickTone() {
+      if (isMuted || !audioCtx) return;
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), now = audioCtx.currentTime;
+      osc.type = "triangle"; osc.frequency.setValueAtTime(520, now); gain.gain.setValueAtTime(.055, now); gain.gain.exponentialRampToValueAtTime(.0001, now + .11);
+      osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + .12);
+    }
+    function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, "0"); }
+    function cleanForSpeech(text) { return (text || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "ve").replace(/25\s*°C/g, "25 derece").replace(/[-−]35\s*°C/g, "eksi 35 derece").replace(/\s+/g, " ").trim(); }
+    function setSpeakState(speaking) { const b = document.getElementById("btn-replay-voice"); if (b) b.textContent = speaking ? "🔊 Okuyor…" : "🗣️ Dinle"; }
+    function stopSpeech() {
+      speechGeneration++;
+      if (activeStudioAudio) { try { activeStudioAudio.pause(); activeStudioAudio.currentTime = 0; } catch (e) {} activeStudioAudio = null; }
+      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      currentUtter = null; setSpeakState(false);
+    }
+    function pickTurkishVoice(speaker) {
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [], turkish = voices.filter(v => (v.lang || "").toLowerCase().replace("_", "-").startsWith("tr"));
+      if (!turkish.length) return null;
+      if (speaker === "elif" || speaker === "seda") return turkish.find(v => /emel|yelda|filiz|seda|female|kadın/i.test(v.name)) || turkish[0];
+      if (speaker === "kaan" || speaker === "mert") return turkish.find(v => /ahmet|tolga|cem|male|erkek/i.test(v.name)) || turkish[0];
+      return turkish[0];
+    }
+    function speakLine(htmlText, speaker = "narrator") {
+      const fullText = cleanForSpeech(htmlText); lastSpoken = { text: fullText, speaker };
+      stopSpeech();
+      if (isMuted || !fullText) return;
+      const generation = speechGeneration, key = `${speaker}_${hashStr(speaker + "|" + cleanForSpeech(htmlText))}`;
+      const audio = new Audio(`assets/sesler_s2_b3/${key}.mp3`); activeStudioAudio = audio;
+      let fallbackStarted = false;
+      const fallbackToTts = () => {
+        if (fallbackStarted || generation !== speechGeneration || activeStudioAudio !== audio) return;
+        fallbackStarted = true; activeStudioAudio = null;
+        if (!("speechSynthesis" in window)) { setSpeakState(false); return; }
+        const utter = new SpeechSynthesisUtterance(fullText); utter.lang = "tr-TR";
+        const voice = pickTurkishVoice(speaker); if (voice) utter.voice = voice;
+        utter.pitch = speaker === "kaan" ? .86 : (speaker === "seda" || speaker === "elif" ? 1.18 : 1.02);
+        utter.rate = speaker === "mert" ? 1.06 : 1;
+        utter.onstart = () => setSpeakState(true); utter.onend = () => setSpeakState(false); utter.onerror = () => setSpeakState(false);
+        currentUtter = utter; window.speechSynthesis.speak(utter);
+      };
+      audio.onplay = () => setSpeakState(true);
+      audio.onended = () => { if (activeStudioAudio === audio) activeStudioAudio = null; setSpeakState(false); };
+      audio.onerror = fallbackToTts;
+      audio.play().catch(fallbackToTts);
+    }
+    async function loadEmbeddedVisuals() {
+      try {
+        const response = await fetch("biyo_arena_senaryo2_bolum2.html", { cache: "force-cache" });
+        if (!response.ok) throw new Error("Görsel kaynağı alınamadı");
+        const source = await response.text();
+        const bg = source.match(/<img id="bg-dome"\s+src="(data:image\/[^\"]+)"/);
+        if (bg) document.getElementById("bg-dome").src = bg[1];
+        const avatarBlock = source.match(/const AVATARS\s*=\s*\{([\s\S]*?)\};/);
+        if (avatarBlock) {
+          const re = /(elif|mert|seda|kaan):\s*"(data:image\/[^\"]+)"/g; let match;
+          while ((match = re.exec(avatarBlock[1]))) AVATARS[match[1]] = match[2];
+        }
+        const portraits = document.getElementById("intro-portraits");
+        ["kaan", "elif", "mert", "seda"].forEach(key => {
+          if (!AVATARS[key]) return;
+          const img = document.createElement("img"); img.src = AVATARS[key]; img.alt = CHAR_META[key].name;
+          img.className = "w-16 h-16 rounded-xl object-cover border-2 " + CHAR_META[key].ring; portraits.appendChild(img);
+        });
+        document.getElementById("visual-load-note").textContent = bg && Object.keys(AVATARS).length ? "Kepler-9 kubbesi ve araştırma ekibinin gömülü görselleri hazır." : "Görseller kullanılamadı; sahne çizimleriyle devam edilebilir.";
+      } catch (e) {
+        document.getElementById("visual-load-note").textContent = "Görseller sunucu üzerinden yüklenemedi; sahne çizimleriyle devam edilebilir.";
+      }
+    }
+
+    const canvas = document.getElementById("three-canvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, .1, 100);
+    camera.position.set(0, 2.75, 8.6); camera.lookAt(0, .05, 0);
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1));
+    const keyLight = new THREE.DirectionalLight(0xffffff, .95); keyLight.position.set(4, 8, 5); scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0x38bdf8, .75, 20); rimLight.position.set(-4, 3, -2); scene.add(rimLight);
+    const platform = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.8, .18, 52), new THREE.MeshPhongMaterial({ color: 0x0f2942, emissive: 0x082032, transparent: true, opacity: .48, shininess: 60 }));
+    platform.position.y = -1.06; scene.add(platform);
+    const platformRing = new THREE.Mesh(new THREE.RingGeometry(4.38, 4.56, 56), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: .62 }));
+    platformRing.rotation.x = -Math.PI / 2; platformRing.position.y = -.96; scene.add(platformRing);
+    const rabbits = []; let nextRabbitId = 1, interactionMode = "idle", selectedColonyRabbit = null, currentCrossRound = 0, zoomStep = -1, repairProgress = 0;
+    const rabbitById = id => rabbits.find(r => r.id === id);
+    const coatColors = { cocoa: 0x9a6849, cream: 0xd8b38a, white: 0xf1eee5, silver: 0xabb7c4, gold: 0xb58a4c };
+    function createRabbit({ x = 0, z = 0, genotype = "Kk", coat = "cocoa", scale = .8, label = "" } = {}) {
+      const id = nextRabbitId++, root = new THREE.Group(), body = new THREE.Group(), color = coatColors[coat] || coatColors.cocoa;
+      const fur = new THREE.MeshStandardMaterial({ color, roughness: .88 });
+      const cream = new THREE.MeshStandardMaterial({ color: 0xf6e8d4, roughness: .9 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x182338, roughness: .65 });
+      const pink = new THREE.MeshStandardMaterial({ color: 0xe9a4a8, roughness: .8 });
+      const shadow = new THREE.Mesh(new THREE.CircleGeometry(.65, 28), new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: .32 }));
+      shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.91; root.add(shadow);
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(.55, 24, 18), fur); torso.scale.set(1.25, .78, .82); torso.position.set(0, -.38, 0); body.add(torso);
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(.4, 20, 16), cream); belly.scale.set(.95, .63, .74); belly.position.set(0, -.45, .34); body.add(belly);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.34, 22, 18), fur); head.position.set(.35, .02, .12); body.add(head);
+      const muzzle = new THREE.Mesh(new THREE.SphereGeometry(.17, 18, 14), cream); muzzle.scale.set(1.1, .72, .9); muzzle.position.set(.57, -.09, .38); body.add(muzzle);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(.055, 12, 10), pink); nose.position.set(.7, -.02, .48); body.add(nose);
+      const eye1 = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 10), dark); eye1.position.set(.48, .1, .42); body.add(eye1);
+      const eye2 = eye1.clone(); eye2.position.z = -.1; eye2.position.x = .5; body.add(eye2);
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(.16, 16, 12), cream); tail.position.set(-.68, -.3, -.02); body.add(tail);
+      const ears = [];
+      const isLong = genotype.toLowerCase() === "kk";
+      for (let i = 0; i < 2; i++) {
+        const ear = new THREE.Group(); ear.position.set(.2 + i * .2, .28, i === 0 ? .08 : -.08);
+        const len = isLong ? .76 : .39, outer = new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 14), fur); outer.scale.set(.62, len / .26, .42); outer.position.y = len * .48; ear.add(outer);
+        const inner = new THREE.Mesh(new THREE.SphereGeometry(.075, 14, 12), pink); inner.scale.set(.56, len / .29, .2); inner.position.set(0, len * .48, .045); ear.add(inner);
+        body.add(ear); ears.push(ear);
+      }
+      const frontLegs = [];
+      for (let i = 0; i < 2; i++) {
+        const leg = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 12), fur); leg.scale.set(.72, 1.4, .75); leg.position.set(.35, -.76, i === 0 ? .29 : -.28); body.add(leg); frontLegs.push(leg);
+      }
+      body.scale.setScalar(scale); root.add(body); root.position.set(x, 0, z); scene.add(root);
+      root.traverse(obj => { if (obj.isMesh) obj.userData.rabbitId = id; });
+      const rabbit = { id, root, body, ears, frontLegs, furMaterial: fur, genotype, coat, label, baseX: x, baseZ: z, phase: Math.random() * Math.PI * 2, assigned: null, specialCare: false };
+      rabbits.push(rabbit); return rabbit;
+    }
+    function clearRabbits() { rabbits.forEach(r => scene.remove(r.root)); rabbits.length = 0; selectedColonyRabbit = null; }
+    function addRadiationLamp() {
+      const lamp = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, .72, 12), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: .6, roughness: .4 })); stem.position.y = -.35; lamp.add(stem);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(.24, 18, 14), new THREE.MeshBasicMaterial({ color: 0xf472b6 })); bulb.position.y = .12; lamp.add(bulb);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(.4, 18, 14), new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: .14 })); halo.position.y = .12; lamp.add(halo);
+      lamp.position.set(window.innerWidth <= 640 ? 1.25 : 2.8, .15, -.4); scene.add(lamp); return lamp;
+    }
+    function resizeRenderer() { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight, false); }
+    window.addEventListener("resize", resizeRenderer); resizeRenderer();
+    const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+    canvas.addEventListener("pointerdown", ev => {
+      if (interactionMode === "idle") return;
+      const rect = canvas.getBoundingClientRect(); pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1; pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      for (const hit of raycaster.intersectObjects(scene.children, true)) {
+        const id = hit.object.userData.rabbitId; if (id) { handleRabbitClick(id); return; }
+      }
+    });
+    let animTime = 0;
+    function animate() {
+      requestAnimationFrame(animate); animTime += .025;
+      rabbits.forEach((r, i) => { r.body.position.y = Math.sin(animTime * 2 + r.phase) * .025; r.ears.forEach((e, n) => { e.rotation.z = Math.sin(animTime * 2.5 + n + r.phase) * .08; }); if (r.specialCare) r.root.rotation.y = Math.sin(animTime * .6) * .04; });
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    function setStage(label) { document.getElementById("stage-label").textContent = label; }
+    function setPanel(title, html, actions = []) {
+      const panel = document.getElementById("lab-panel"); panel.replaceChildren();
+      const heading = document.createElement("div"); heading.className = "text-xs font-extrabold uppercase tracking-wider text-cyan-300 border-b border-cyan-500/25 pb-2 mb-2"; heading.textContent = title; panel.appendChild(heading);
+      const content = document.createElement("div"); content.className = "text-xs text-slate-200 leading-relaxed"; content.innerHTML = html; panel.appendChild(content);
+      if (actions.length) {
+        const row = document.createElement("div"); row.className = "mt-3 space-y-2";
+        actions.forEach(action => { const button = document.createElement("button"); button.type = "button"; button.className = "hit-target w-full text-left px-3 py-2 rounded-xl border border-cyan-400/35 bg-slate-900/90 hover:bg-cyan-500/20 text-xs font-bold text-slate-100 transition disabled:opacity-45 disabled:cursor-not-allowed"; button.textContent = action.label; button.disabled = !!action.disabled; button.addEventListener("click", () => { playClickTone(); action.onClick(); }); row.appendChild(button); });
+        panel.appendChild(row);
+      }
+    }
+    function showDialogue({ speaker = "narrator", stepLabel = "", text, onNext = null, choices = null, hideNext = false, nextLabel = "Devam Et →" }) {
+      const meta = CHAR_META[speaker] || CHAR_META.narrator, avatar = document.getElementById("speaker-avatar"), emoji = document.getElementById("speaker-emoji"), wrap = document.getElementById("speaker-avatar-wrap");
+      wrap.className = `shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border-2 bg-slate-900 flex items-center justify-center ${meta.ring}`;
+      if (AVATARS[speaker]) { avatar.src = AVATARS[speaker]; avatar.classList.remove("hidden"); emoji.classList.add("hidden"); }
+      else { avatar.classList.add("hidden"); emoji.textContent = meta.emoji; emoji.classList.remove("hidden"); }
+      const name = document.getElementById("speaker-name"); name.textContent = meta.name; name.className = `text-xs sm:text-sm font-extrabold ${meta.color}`;
+      document.getElementById("speaker-role").textContent = meta.role; document.getElementById("step-indicator").textContent = stepLabel;
+      const addressedText = /baş araştırmacım/i.test(cleanForSpeech(text)) ? text : `Baş Araştırmacım, ${text}`;
+      document.getElementById("dialogue-text").innerHTML = addressedText; speakLine(addressedText, speaker);
+      const choicesNode = document.getElementById("choices-container"), nextWrap = document.getElementById("next-wrap"); choicesNode.replaceChildren();
+      if (choices && choices.length) {
+        nextWrap.classList.add("hidden");
+        choices.forEach((choice, index) => { const button = document.createElement("button"); button.type = "button"; button.className = "hit-target w-full text-left px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-cyan-500/20 border border-slate-600/70 hover:border-cyan-400/70 text-xs text-slate-100 flex gap-2"; button.innerHTML = `<span class="text-cyan-300 font-extrabold">${String.fromCharCode(65 + index)}</span><span>${choice.label}</span>`; button.addEventListener("click", () => { playClickTone(); choice.onSelect(); }); choicesNode.appendChild(button); });
+      } else if (hideNext) nextWrap.classList.add("hidden");
+      else { nextWrap.classList.remove("hidden"); const button = document.getElementById("btn-next"); button.textContent = nextLabel; button.onclick = () => { playClickTone(); if (onNext) onNext(); }; }
+    }
+    function normalizedGenotype(value) { return (value || "").trim().replace(/\s/g, "").toLowerCase(); }
+
+    let testedEvidence = { sensor: false, temp: false, alleles: false };
+    function startA() {
+      setStage("A • Yavru sürprizi"); clearRabbits(); interactionMode = "idle";
+      createRabbit({ x: -1.15, z: .1, genotype: "Kk", coat: "cocoa", scale: .9, label: "Anne" });
+      createRabbit({ x: 1.15, z: -.15, genotype: "Kk", coat: "cocoa", scale: .9, label: "Baba" });
+      setPanel("Başlangıç kolonisi", "Kısa kulaklı, kahverengi kürklü ebeveynler büyüyor. Çiftleştirme döngüsünden önce ekibin gözlemlerini dinleyelim.");
+      showDialogue({ speaker: "kaan", stepLabel: "Bölüm A • Kepler-9 Bio-Dome", text: "Baş Araştırmacım, çalışmalar nasıl gidiyor?", onNext: () => showDialogue({ speaker: "mert", stepLabel: "Bölüm A • Ebeveynler", text: "Kısa kulaklı, kahverengi kürklü anne ve baba tavşanlarımız büyüyor; gelişimleri gayet iyi görünüyor.", onNext: () => showDialogue({ speaker: "seda", stepLabel: "Bölüm A • Sağlık kontrolü", text: "Kontroller tamam Baş Araştırmacım, her şey yolunda. Çiftleştirme döngüsünü başlatmaya hazırız.", onNext: renderBreedPanel }) } ) });
+    }
+    function renderBreedPanel() {
+      setPanel("Çiftleştirme döngüsü", "Ebeveynlerin ikisi de kısa kulaklı. Döngüyü başlatınca yavruların özelliklerini kubbede gözlemleyeceğiz.", [{ label: "🐇 Çiftleştirme döngüsünü başlat", onClick: breedFirstLitter }]);
+      showDialogue({ speaker: "kaan", stepLabel: "Bölüm A • Gözlem", text: "Hazırlıklar tamam Baş Araştırmacım. Sonuçları birlikte inceleyelim.", hideNext: true });
+    }
+    function breedFirstLitter() {
+      clearRabbits();
+      const compact = window.innerWidth <= 640, parentX = compact ? 1.05 : 2.25, litterStart = compact ? -.96 : -1.8, litterStep = compact ? .64 : 1.2;
+      createRabbit({ x: -parentX, z: .55, genotype: "Kk", coat: "cocoa", scale: .78, label: "Anne" });
+      createRabbit({ x: parentX, z: .55, genotype: "Kk", coat: "cocoa", scale: .78, label: "Baba" });
+      ["KK", "Kk", "Kk", "kk"].forEach((g, i) => createRabbit({ x: litterStart + i * litterStep, z: -.95, genotype: g, coat: i % 2 ? "cocoa" : "cream", scale: .58, label: "Yavru" }));
+      setPanel("Sürpriz yavrular", "Ebeveynler kısa kulaklı olsa da yavrular arasında <strong>uzun kulaklı</strong> bir birey var. Ekibin iki fikri var; sonucu kanıtlarla sınayalım.");
+      showDialogue({ speaker: "seda", stepLabel: "Bölüm A • Sürpriz!", text: "Baş Araştırmacım, yavrulardan birinin kulakları uzun! Acaba bir <strong>radyasyon sızıntısı yeni mutasyona</strong> mı yol açtı?", onNext: () => showDialogue({ speaker: "mert", stepLabel: "Bölüm A • Hipotezler", text: "Belki de kubbe sıcaktı ve kulaklar uzadı; bir <strong>sıcaklık modifikasyonu</strong> olabilir mi? Üç olasılığı ölçümlerle konuşalım.", onNext: renderHypothesisPanel }) });
+    }
+    function evidenceMarkup() {
+      const items = [
+        ["sensor", "Mutasyon sensörü", "0.00"], ["temp", "Kubbe sıcaklığı", "Sabit • 25 °C"], ["alleles", "Ebeveyn genotipleri", "Kk × Kk • kk olasılığı %25"]
+      ];
+      return `<p class="mb-2">Üç testin kanıtları tamamlandığında hipotezler yeniden değerlendirilebilir; yanlış seçim ceza getirmez.</p><div class="space-y-1.5">${items.map(([id, title, result]) => `<div class="rounded-lg border border-slate-700 bg-slate-950/70 px-2.5 py-2 flex justify-between gap-2"><span>${title}</span><strong class="${testedEvidence[id] ? "text-emerald-300" : "text-slate-500"}">${testedEvidence[id] ? result : "Bekliyor"}</strong></div>`).join("")}</div>`;
+    }
+    function renderHypothesisPanel() {
+      const actions = [
+        { label: testedEvidence.sensor ? "✓ Mutasyon sensörü test edildi" : "1 • Mutasyon sensörünü oku", disabled: testedEvidence.sensor, onClick: () => testEvidence("sensor") },
+        { label: testedEvidence.temp ? "✓ Sıcaklık kaydı test edildi" : "2 • Sıcaklık kaydını karşılaştır", disabled: testedEvidence.temp, onClick: () => testEvidence("temp") },
+        { label: testedEvidence.alleles ? "✓ Genotipleri çaprazla" : "3 • Ebeveyn alellerini incele", disabled: testedEvidence.alleles, onClick: () => testEvidence("alleles") }
+      ];
+      if (Object.values(testedEvidence).every(Boolean)) actions.push(
+        { label: "Hipotez: yeni radyasyon mutasyonu", onClick: () => chooseAConclusion("mutation") },
+        { label: "Hipotez: sıcaklık modifikasyonu", onClick: () => chooseAConclusion("modification") },
+        { label: "Hipotez: gizli çekinik aleller", onClick: () => chooseAConclusion("recessive") }
+      );
+      setPanel("Kanıt masası • Ceza yok", evidenceMarkup(), actions);
+    }
+    function testEvidence(kind) {
+      testedEvidence[kind] = true;
+      if (kind === "sensor") showDialogue({ speaker: "seda", stepLabel: "Bölüm A • Mutasyon sensörü", text: "Tarama sonucu <strong>0.00</strong>; bu yavruda radyasyon kaynaklı yeni mutasyon saptamadık. Bu açıklamayı şimdilik destekleyen kanıt yok.", onNext: renderHypothesisPanel });
+      if (kind === "temp") showDialogue({ speaker: "mert", stepLabel: "Bölüm A • Sıcaklık kaydı", text: "Kayıt boyunca kubbe <strong>25 °C'de sabit</strong> kalmış. Sıcaklık değişmediği için bu farklılığı sıcaklığa bağlı bir modifikasyonla açıklayamıyoruz.", onNext: renderHypothesisPanel });
+      if (kind === "alleles") showDialogue({ speaker: "elif", stepLabel: "Bölüm A • Alel kanıtı", text: "İki kısa kulaklı ebeveyn <strong>Kk × Kk</strong> olabilir. Her ikisi de sessizce taşıdığı <em>k</em> alelini aktarırsa yavru <strong>kk</strong> olur ve uzun kulak özelliği ortaya çıkar.", onNext: renderHypothesisPanel });
+      renderHypothesisPanel();
+    }
+    function chooseAConclusion(choice) {
+      if (choice !== "recessive") {
+        const line = choice === "mutation"
+          ? "Sensör 0.00 gösterdi; yeni mutasyon fikrini destekleyen bir ölçüm yok. Ceza yok Baş Araştırmacım, diğer kanıtları yeniden tartıp seçebilirsin."
+          : "Sıcaklık sabitti; modifikasyon açıklaması bu gözlemle uyuşmuyor. Ceza yok, ekip kanıta dönüp tekrar değerlendirebilir.";
+        showDialogue({ speaker: choice === "mutation" ? "seda" : "mert", stepLabel: "Bölüm A • Ekip tartışması", text: line, onNext: renderHypothesisPanel }); return;
+      }
+      setPanel("Kanıtla sonuç", "<strong>Kk × Kk</strong> eşleşmesinde <strong>kk</strong> yavru olasılığı bulunur. Bu örnekte uzun kulak, yeni bir mutasyon ya da sıcaklık etkisi değil; ebeveynlerde gizlice taşınan çekinik alellerle açıklanıyor.");
+      showDialogue({ speaker: "elif", stepLabel: "Bölüm A • Sonuç", text: "Harika akıl yürütme Baş Araştırmacım! <strong>Çekinik alel</strong> görünmeden taşınabilir; iki k aleli bir araya gelince özellik fenotipte belirir. Şimdi Mendel'in bezelyelerinde bunu canlandıralım.", onNext: startB });
+    }
+
+    function startB() {
+      setStage("B • Kalıtım gezintisi"); clearRabbits(); interactionMode = "idle";
+      createRabbit({ x: -1, z: .1, genotype: "Kk", coat: "cream", scale: .82 }); createRabbit({ x: 1, z: -.2, genotype: "KK", coat: "cream", scale: .82 });
+      setPanel("Mendel'in hayal dünyası", "Bir bezelye örneğiyle baskın ve çekinik alellerin nasıl davrandığını gözlemleyelim.", [{ label: "☁️ Rüya sahnesine gir", onClick: openDream }]);
+      showDialogue({ speaker: "elif", stepLabel: "Bölüm B • Gregor Mendel", text: "Gregor Mendel'in bezelye deneylerine bağlanıyoruz Baş Araştırmacım. Bir sarı bezelyenin içinde, görünmeyen çekinik özellik de taşınabilir.", hideNext: true });
+    }
+    let dreamPhase = 0;
+    function openDream() { dreamPhase = 0; document.getElementById("dream-modal").classList.remove("hidden"); renderDream(); }
+    function renderDream() {
+      const content = document.getElementById("dream-content"), caption = document.getElementById("dream-caption"), button = document.getElementById("btn-dream-next");
+      if (dreamPhase === 0) {
+        content.innerHTML = `<div class="flex flex-wrap items-center justify-center gap-5"><div class="pea-character bg-amber-300 text-amber-950">S<sup>👑</sup></div><div class="text-2xl font-black">+</div><div class="pea-character bg-emerald-300 text-emerald-950">s</div></div><div class="font-extrabold text-slate-800">Sarı bezelye • Ss</div>`;
+        caption.innerHTML = "Taçlı, otoriter <strong>Baskın S (Sarı)</strong> özelliğini gösterir; küçük <strong>Çekinik s (Yeşil)</strong> sessizce bekler. Bir S bulunduğunda bezelye sarı görünür.";
+        button.textContent = "Sonraki nesilde iki s buluşsun →";
+      } else {
+        content.innerHTML = `<div class="flex flex-wrap items-center justify-center gap-5"><div class="pea-character bg-emerald-400 text-emerald-950">s</div><div class="text-2xl font-black">+</div><div class="pea-character bg-emerald-400 text-emerald-950">s</div></div><div class="pea-character bg-emerald-400 text-emerald-950 !min-w-24 !min-h-24">🟢</div>`;
+        caption.innerHTML = "<strong>“Ah be! Sonunda rahatladık! O baskın yüzünden kendi özelliğimi gösteremiyordum!”</strong> İki çekinik <em>s</em> buluşunca <strong>ss</strong> olur; bezelyenin fenotipi yeşildir.";
+        button.textContent = "Laboratuvara dön →";
+      }
+    }
+    document.getElementById("btn-dream-next").addEventListener("click", () => {
+      playClickTone();
+      if (dreamPhase === 0) { dreamPhase = 1; renderDream(); speakLine("Baş Araştırmacım, baskın S sarı özelliği gösterir; çekinik s sessizce bekler.", "elif"); }
+      else { document.getElementById("dream-modal").classList.add("hidden"); showDialogue({ speaker: "elif", stepLabel: "Bölüm B • Laboratuvara dönüş", text: "Rüyadaki gibi Baş Araştırmacım, çekinik özellik iki alel bir araya geldiğinde görünür. Şimdi dış görünüşün arkasındaki genotipi tarayalım.", onNext: startTwinScan }); }
+    });
+
+    let twinIds = [], twinScanned = new Set();
+    function startTwinScan() {
+      clearRabbits(); twinScanned = new Set(); interactionMode = "twins"; setStage("B • Fenotip / Genotip");
+      const offset = window.innerWidth <= 640 ? .95 : 1.2;
+      const one = createRabbit({ x: -offset, z: 0, genotype: "KK", coat: "cream", scale: .88, label: "Tavşan A" });
+      const two = createRabbit({ x: offset, z: -.15, genotype: "Kk", coat: "cream", scale: .88, label: "Tavşan B" }); twinIds = [one.id, two.id];
+      setPanel("Gen Tarayıcısı", "Dışarıdan ikiz gibi görünen iki kısa kulaklı tavşan var. İkisine de 3B sahnede dokunarak iç genotiplerini açığa çıkar.");
+      showDialogue({ speaker: "mert", stepLabel: "Bölüm B • Fenotip ve genotip", text: "Dış görünüşleri aynı kısa kulaklı; dışarıdan bakıp genetik yapıyı bilemem ki! Gen Tarayıcısı ile içlerini açalım.", onNext: renderTwinPanel });
+    }
+    function renderTwinPanel() {
+      const rows = twinIds.map((id, i) => { const rabbit = rabbitById(id); return `<div class="flex justify-between rounded-lg bg-slate-950/70 border border-slate-700 px-2.5 py-2"><span>Tavşan ${i ? "B" : "A"} • kısa kulak</span><strong class="${twinScanned.has(id) ? "text-cyan-300" : "text-slate-500"}">${twinScanned.has(id) ? rabbit.genotype + (rabbit.genotype === "KK" ? " • saf döl" : " • melez") : "Taranmadı"}</strong></div>`; }).join("");
+      const done = twinScanned.size === 2;
+      setPanel("Gen Tarayıcısı • " + twinScanned.size + "/2", `<p class="mb-2">İkiz gibi görünen iki tavşanın her biri seçildiğinde iç genotipi açığa çıkar. <strong>K</strong> kısa kulağı baskın gösterir; küçük <strong>k</strong> melezde sessizdir.</p><div class="space-y-1.5">${rows}</div>`, done ? [{ label: "4 turlu Punnett gezintisine geç →", onClick: () => startCrossRound(0) }] : []);
+    }
+    function handleRabbitClick(id) {
+      if (interactionMode === "twins") {
+        if (!twinIds.includes(id) || twinScanned.has(id)) return;
+        twinScanned.add(id); const rabbit = rabbitById(id), label = rabbit.label || (twinIds.indexOf(id) ? "B" : "A");
+        showDialogue({ speaker: "elif", stepLabel: "Bölüm B • Tarama sonucu", text: `${label}: <strong>${rabbit.genotype}</strong>. ${rabbit.genotype === "KK" ? "Saf döl; iki baskın K aleli var." : "Melez; K kısa kulağı gösterirken k çekinik aleli sessizce taşınıyor."}`, onNext: renderTwinPanel });
+      } else if (interactionMode === "colony") scanColonyRabbit(id);
+    }
+    const crossRounds = [
+      { title: "Tur 1 • Saf döl eşleşmesi", cross: "KK × kk", rowGametes: ["K", "K"], colGametes: ["k", "k"], expected: ["Kk", "Kk", "Kk", "Kk"], info: "%100 kısa kulaklı • %100 melez Kk" },
+      { title: "Tur 2 • İki melez", cross: "Kk × Kk", rowGametes: ["K", "k"], colGametes: ["K", "k"], expected: ["KK", "Kk", "Kk", "kk"], info: "%75 kısa kulaklı • %25 uzun kulaklı" },
+      { title: "Tur 3 • Melez ve çekinik", cross: "Kk × kk", rowGametes: ["K", "k"], colGametes: ["k", "k"], expected: ["Kk", "Kk", "kk", "kk"], info: "%50 kısa kulaklı • %50 uzun kulaklı" },
+      { title: "Tur 4 • Garanti kısa kulak", cross: "KK × Kk", rowGametes: ["K", "K"], colGametes: ["K", "k"], expected: ["KK", "Kk", "KK", "Kk"], info: "%100 kısa kulaklı • yarısı KK, yarısı Kk" }
+    ];
+    function startCrossRound(index) {
+      currentCrossRound = index; interactionMode = "idle";
+      const round = crossRounds[index];
+      showDialogue({ speaker: "mert", stepLabel: `Bölüm B • Çaprazlama ${index + 1}/4`, text: `Sence cevabı ne Baş Araştırmacım? <strong>${round.cross}</strong> eşleşmesinde dört yavrunun genotipleri nasıl dağılır? Dört Punnett karesindeki tahminini duymayı merak ediyorum.`, onNext: renderPunnett });
+    }
+    function renderPunnett() {
+      const round = crossRounds[currentCrossRound];
+      const cells = `<div class="punnett-grid"><span class="punnett-head">×</span><span class="punnett-head">${round.colGametes[0]}</span><span class="punnett-head">${round.colGametes[1]}</span>${round.rowGametes.map((gamete, row) => `<span class="punnett-side">${gamete}</span><input class="punnett-cell" data-cell="${row * 2}" maxlength="2" autocapitalize="characters" aria-label="Punnett karesi ${row * 2 + 1}" placeholder="? ?" /><input class="punnett-cell" data-cell="${row * 2 + 1}" maxlength="2" autocapitalize="characters" aria-label="Punnett karesi ${row * 2 + 2}" placeholder="? ?" />`).join("")}</div>`;
+      const html = `<p class="mb-2"><strong class="text-cyan-200">${round.title}</strong><br>Ebeveynler: <strong>${round.cross}</strong></p><div class="text-[10px] text-slate-400 mb-1">Gamet başlıklarını eşleştirip dört kutuya genotipleri yaz.</div>${cells}`;
+      setPanel("Punnett karesi • " + (currentCrossRound + 1) + "/4", html, [{ label: "Genotipleri kontrol et", onClick: checkPunnett }]);
+    }
+    function checkPunnett() {
+      const inputs = [...document.querySelectorAll(".punnett-cell")], answers = inputs.map(input => normalizedGenotype(input.value)), expected = crossRounds[currentCrossRound].expected.map(normalizedGenotype);
+      if (answers.length !== 4 || answers.some((answer, i) => answer !== expected[i])) {
+        showDialogue({ speaker: "elif", stepLabel: `Bölüm B • Çaprazlama ${currentCrossRound + 1}/4`, text: "Güzel bir deneme Baş Araştırmacım; her yavru bir aleli bir ebeveynden, diğerini ötekinden alır. Harflerin büyük-küçük oluşunu ve her kutudaki eşleşmeyi tekrar gözden geçirelim; ceza yok.", onNext: renderPunnett }); return;
+      }
+      const round = crossRounds[currentCrossRound];
+      showDialogue({ speaker: "mert", stepLabel: `Bölüm B • Sonuç ${currentCrossRound + 1}/4`, text: `Tamam, dört kutuyu doğru doldurdun! <strong>${round.info}</strong>. Fenotip görünüş, genotip ise alel birleşimidir.`, onNext: currentCrossRound === 1 ? askFifthKitten : () => currentCrossRound < 3 ? startCrossRound(currentCrossRound + 1) : startC });
+    }
+    function askFifthKitten() {
+      showDialogue({ speaker: "mert", stepLabel: "Bölüm B • Mini soru", text: "İlk dört yavrudan sonra bir beşinci yavru daha doğarsa, onun uzun kulaklı olma şansı nedir?", choices: [
+        { label: "%25 — her doğumda olasılık yeniden aynı kalır.", onSelect: () => { showDialogue({ speaker: "elif", stepLabel: "Bölüm B • Olasılık", text: "Doğru Baş Araştırmacım! Her yavrunun oluşumu bağımsızdır; beşinci için de olasılık yine <strong>%25</strong>. Önceki yavrular sonucu değiştirmez.", onNext: () => startCrossRound(2) }); } },
+        { label: "%50 — ilk dört yavru sonucu eşitler.", onSelect: () => showDialogue({ speaker: "elif", stepLabel: "Bölüm B • Olasılık", text: "Yakın bir tahmin; ancak doğumlar birbirinden bağımsızdır. İlk dördün sonucu beşinciyi belirlemez; olasılığı tekrar düşünelim.", onNext: askFifthKitten }) },
+        { label: "%0 — ilk yavrularda uzun kulak çıktıysa şans biter.", onSelect: () => showDialogue({ speaker: "mert", stepLabel: "Bölüm B • Olasılık", text: "Her doğum yeni bir olasılık deneyi Baş Araştırmacım; önceki yavrular sonraki yavrunun alellerini belirlemez. Bir kez daha deneyelim.", onNext: askFifthKitten }) }
+      ] });
+    }
+
+    function startC() {
+      setStage("C • Gen taraması / seçilim"); clearRabbits(); interactionMode = "idle";
+      const compact = window.innerWidth <= 640;
+      createRabbit({ x: compact ? -1.1 : -1.65, z: .15, genotype: "Hh", coat: "white", scale: .76, label: "Kurucu A" });
+      createRabbit({ x: compact ? 0 : .1, z: -.2, genotype: "Hh", coat: "white", scale: .76, label: "Kurucu B" });
+      createRabbit({ x: compact ? 1.1 : 1.8, z: .25, genotype: "hh", coat: "silver", scale: .72, label: "hh yavru" });
+      setPanel("Kurucu soyun izi", `<p class="mb-2">Koloninin kurucuları aynı soydan geliyor. İki taşıyıcının alelleri yavrularda şöyle birleşebilir:</p><div class="flex items-center justify-center gap-2 text-center"><div class="rounded-lg border border-cyan-400/30 bg-slate-950/75 px-3 py-2">Kurucu A<br><strong>Hh</strong></div><span>×</span><div class="rounded-lg border border-cyan-400/30 bg-slate-950/75 px-3 py-2">Kurucu B<br><strong>Hh</strong></div></div><div class="grid grid-cols-4 gap-1 mt-2 text-center text-[10px]"><span class="rounded-md bg-emerald-500/20 p-1.5">HH</span><span class="rounded-md bg-amber-500/20 p-1.5">Hh</span><span class="rounded-md bg-amber-500/20 p-1.5">Hh</span><span class="rounded-md bg-rose-500/20 p-1.5">hh</span></div><p class="mt-2 text-[10px] text-slate-400">Bu modelde hh olasılığı %25; taşıyıcı Hh bireyler fenotipte dayanıklı görünebilir.</p>`);
+      showDialogue({ speaker: "elif", stepLabel: "Bölüm C • Soy ağacı", text: "Soy ağacını izlediğimizde soğuğa hassasiyetin çekinik <strong>h</strong> aleliyle taşındığını görüyoruz. İki taşıyıcı <strong>Hh × Hh</strong> eşleşirse <strong>hh</strong> birey ortaya çıkabilir.", onNext: () => showDialogue({ speaker: "elif", stepLabel: "Bölüm C • Genetik danışma", text: "İnsanlarda da ortak atadan gelen akrabalarda bazı çekinik alellerin birlikte bulunma olasılığı artabilir. Bu, mutlaka bir sağlık sorunu olacağı anlamına gelmez; genetik danışmanlık ailelere bilgi ve destek sağlar.", onNext: () => showDialogue({ speaker: "kaan", stepLabel: "Bölüm C • Zaman baskısı", text: "Fırtına yaklaşırken karar vermeliyiz Baş Araştırmacım. Doğal seçilim bu özelliğin sıklığını azaltabilir ama çok sayıda nesil gerektirir; zamanımız kısıtlı.", onNext: renderSelectionDecision }) }) });
+    }
+    function renderSelectionDecision() {
+      showDialogue({ speaker: "kaan", stepLabel: "Bölüm C • Koloni kararı", text: "Koloniyi güvenli yönetmek için hangi yolu seçelim?", choices: [
+        { label: "Doğal seçilime bırakalım.", onSelect: () => showDialogue({ speaker: "seda", stepLabel: "Bölüm C • Çıkmaz sokak", text: "Doğal seçilim nesiller içinde işler Baş Araştırmacım; bu acil durumda sonuç almak için <strong>çok yavaş</strong>. Yeni kanıtlarla planı güncelleyebiliriz.", onNext: renderSelectionDecision }) },
+        { label: "Yapay seçilimle gen taraması yapıp sürüden ayıralım.", onSelect: startGenomeGame }
+      ] });
+    }
+    const colonyGenotypes = ["HH", "Hh", "hh", "Hh", "HH", "hh"], colonyIds = [], colonyDecision = new Map();
+    function startGenomeGame() {
+      clearRabbits(); colonyIds.length = 0; colonyDecision.clear(); interactionMode = "colony";
+      const compact = window.innerWidth <= 640, columns = compact ? 2 : 3;
+      colonyGenotypes.forEach((genotype, i) => {
+        const col = i % columns, row = Math.floor(i / columns);
+        const x = compact ? -1.05 + col * 2.1 : -2.5 + col * 2.5;
+        const z = compact ? .6 - row * .95 : row ? -1.15 : .55;
+        const rabbit = createRabbit({ x, z, genotype, coat: i % 2 ? "silver" : "white", scale: .56, label: `Birey ${i + 1}` }); colonyIds.push(rabbit.id);
+      });
+      setPanel("Gen Tarama Oyunu • 0/6", "Altı bireyi sırayla 3B sahnede seçip tara. <strong>HH</strong> üreme grubunda kalır; taşıyıcı <strong>Hh</strong> ve hassas <strong>hh</strong> bireyler Bakım/Gözlem Bölmesine alınır.");
+      showDialogue({ speaker: "kaan", stepLabel: "Bölüm C • Yapay seçilim", text: "Gen Tarayıcısı hazır Baş Araştırmacım. Altı bireyin tarama sonuçları kararını destekleyecek; <strong>yalnızca HH</strong> genotipleri üreme sürüsünde kalırken Hh taşıyıcıları ve hh bireyleri Bakım/Gözlem Bölmesine ayırmak güvenli seçenek olur.", onNext: renderColonyPanel });
+    }
+    function renderColonyPanel() {
+      const complete = colonyDecision.size === colonyIds.length;
+      const tally = { breed: 0, care: 0 }; colonyDecision.forEach(v => tally[v]++);
+      let details = `<p class="mb-2">Taranan ve yerleştirilen: <strong>${colonyDecision.size}/6</strong><br>Üreme sürüsü: <strong class="text-emerald-300">${tally.breed} HH</strong> • Bakım/Gözlem: <strong class="text-amber-300">${tally.care}</strong></p>`;
+      const current = selectedColonyRabbit && rabbitById(selectedColonyRabbit);
+      if (current) details += `<div class="rounded-lg bg-slate-950/75 border border-cyan-400/30 p-2.5 mb-2">${current.label}: <strong class="text-cyan-200">${current.genotype}</strong> • ${current.genotype === "HH" ? "soğuğa dayanıklı" : current.genotype === "Hh" ? "gizli taşıyıcı" : "çekinik hassasiyet"}</div><p>Bu birey hangi grupta olmalı?</p>`;
+      else if (!complete) details += `<p>Tarayıcı için bir tavşana dokun. Gruplar: <strong>Üreme</strong> ve <strong>Bakım/Gözlem</strong>.</p>`;
+      else details += `<p class="text-emerald-200">Yalnızca HH genotipleri üreme sürüsünde kaldı; Hh taşıyıcılar ve hh bireyler gözlem bölmesinde.</p>`;
+      const actions = [];
+      if (current) {
+        actions.push({ label: "Üreme sürüsünde bırak", onClick: () => assignColony("breed") }, { label: "Bakım/Gözlem Bölmesine ayır", onClick: () => assignColony("care") });
+      } else if (complete) actions.push({ label: "Cinsiyet kalıtımı sorusuna geç →", onClick: askSexInheritance });
+      setPanel("Gen Tarama Oyunu • " + colonyDecision.size + "/6", details, actions);
+    }
+    function scanColonyRabbit(id) {
+      if (!colonyIds.includes(id) || colonyDecision.has(id)) return;
+      selectedColonyRabbit = id; const rabbit = rabbitById(id);
+      showDialogue({ speaker: "mert", stepLabel: "Bölüm C • Gen taraması", text: `${rabbit.label} tarandı: <strong>${rabbit.genotype}</strong>. ${rabbit.genotype === "HH" ? "İki baskın H aleli var." : rabbit.genotype === "Hh" ? "Fenotipi dayanıklı görünse de küçük h alelini taşıyor." : "İki çekinik h aleli soğuk hassasiyetini gösteriyor."}`, onNext: renderColonyPanel });
+    }
+    function assignColony(destination) {
+      const rabbit = rabbitById(selectedColonyRabbit); if (!rabbit) return;
+      const correct = rabbit.genotype === "HH" ? destination === "breed" : destination === "care";
+      if (!correct) {
+        const speaker = rabbit.genotype === "HH" ? "elif" : "seda";
+        const msg = rabbit.genotype === "HH" ? "Bu birey <strong>HH</strong>; hassasiyet aleli taşımıyor, üreme sürüsünde kalabilir. Tekrar deneyelim." : rabbit.genotype === "Hh" ? "Dış görünüşü dayanıklı olsa da <strong>Hh taşıyıcı</strong>; h alelini yavrulara aktarabilir. Gözlem bölmesini seçmek daha güvenli." : "Bu <strong>hh</strong> bireyde çekinik hassasiyet iki alelle görünür; onu üreme sürüsüne değil bakım/gözlem grubuna alalım.";
+        showDialogue({ speaker, stepLabel: "Bölüm C • Rehberlik", text: msg, onNext: renderColonyPanel }); return;
+      }
+      colonyDecision.set(rabbit.id, destination); rabbit.assigned = destination;
+      const assignedIndex = [...colonyDecision.values()].filter(value => value === destination).length - 1;
+      if (window.innerWidth <= 640 && destination === "breed") rabbit.root.position.set(-1.3 + assignedIndex * .55, 0, .2);
+      else if (window.innerWidth <= 640) rabbit.root.position.set(.25 + (assignedIndex % 3) * .55, 0, -.35 - Math.floor(assignedIndex / 3) * .75);
+      else if (destination === "breed") rabbit.root.position.set(-2.2 + assignedIndex * .45, 0, .2);
+      else rabbit.root.position.set(1.5 + (assignedIndex % 3) * .52, 0, -.45 - Math.floor(assignedIndex / 3) * .5);
+      selectedColonyRabbit = null;
+      showDialogue({ speaker: destination === "breed" ? "kaan" : "elif", stepLabel: "Bölüm C • Grup yerleşimi", text: destination === "breed" ? "Doğru; HH birey üreme grubunda kalıyor." : "Doğru; bu birey Bakım/Gözlem Bölmesine alındı. Canlıya bakım sürerken üreme grubunun genetik taraması tamamlanıyor.", onNext: renderColonyPanel });
+    }
+    function askSexInheritance() {
+      interactionMode = "idle";
+      showDialogue({ speaker: "mert", stepLabel: "Bölüm C • Cinsiyet kalıtımı", text: "Kısa bir son kontrol Baş Araştırmacım: İnsanlarda XX/XY kromozomları aktarılırken bebeğin XX ya da XY olmasını hangi ebeveynin katkısı belirler ve olasılık nedir?", choices: [
+        { label: "Baba X veya Y aktarır; her doğumda yaklaşık %50 XX, %50 XY olasılığı vardır.", onSelect: () => showDialogue({ speaker: "elif", stepLabel: "Bölüm C • Cinsiyet yanıtı", text: "Evet. Anne X kromozomu verir; babanın X ya da Y taşıyan spermi XX veya XY sonucunu belirler. Her doğum için olasılık yaklaşık <strong>%50 / %50</strong> ve önceki doğumlardan bağımsızdır.", onNext: startD }) },
+        { label: "Anne X veya Y aktarır; olasılık her doğumda %100 aynıdır.", onSelect: () => showDialogue({ speaker: "elif", stepLabel: "Bölüm C • Cinsiyet yanıtı", text: "Bir ipucunu gözden geçirelim: Bu temel modelde anne X verir; baba X ya da Y katkısı yapar. Her doğum için olasılık yaklaşık yarı yarıyadır.", onNext: askSexInheritance }) },
+        { label: "Önceki doğumun sonucu sonraki bebeğin kromozomunu belirler.", onSelect: () => showDialogue({ speaker: "mert", stepLabel: "Bölüm C • Cinsiyet yanıtı", text: "Her doğum bağımsız bir olasılık olayıdır Baş Araştırmacım. X/Y katkılarını yeniden düşünelim.", onNext: askSexInheritance }) }
+      ] });
+    }
+
+    function startD() {
+      setStage("D • DNA onarımı"); clearRabbits(); interactionMode = "idle";
+      createRabbit({ x: -1.2, z: .1, genotype: "Hh", coat: "gold", scale: .83, label: "Anomalili yavru" }); addRadiationLamp();
+      setPanel("Beklenmedik olay", "Radyasyon lambası devrede; tavşanın kürk renginde ve direnç göstergesinde farklılık gözlendi.");
+      showDialogue({ speaker: "mert", stepLabel: "Bölüm D • Kazara ışınlanma", text: "Baş Araştırmacım, yanlışlıkla radyasyon lambasına çarptım! Bir yavrunun kürkünde ve direnç göstergesinde anomali çıktı. Bu rastlantısal değişimin nerede olduğunu KeDiGeNi ile adım adım izleyelim.", onNext: () => showDialogue({ speaker: "elif", stepLabel: "Bölüm D • KeDiGeNi", text: "Mutasyon DNA dizisinde değişiklik oluşturabilir. Yakınlaştırma sırası büyük yapıdan küçük yapıtaşa doğru şöyle ilerliyor: <strong>Kromozom → DNA → Gen → Nükleotid</strong>.", onNext: renderZoom }) });
+    }
+    const zoomInfo = [
+      ["Kromozom", "DNA'nın hücrede düzenlenmiş, paketlenmiş hâli."],
+      ["DNA", "Kalıtsal bilgiyi taşıyan çift zincirli molekül."],
+      ["Gen", "DNA üzerinde belirli bir özelliğe ilişkin bilgi taşıyan bölüm."],
+      ["Nükleotid", "DNA'nın birimi: fosfat + şeker + baz. Bazlar A, T, G ve C'dir."]
+    ];
+    function renderZoom() {
+      const index = Math.max(0, Math.min(3, zoomStep)), [name, description] = zoomInfo[index];
+      const illustration = index < 3
+        ? `<div class="rounded-xl bg-slate-950/80 border border-violet-400/30 p-3 text-center"><div class="text-3xl">${["🧬", "🌀", "🔎"][index]}</div><div class="font-extrabold text-violet-200">${name}</div><div class="text-[10px] text-slate-400 mt-1">Yakınlaştırma ${index + 1}/4</div></div>`
+        : `<div class="rounded-xl bg-slate-950/80 border border-violet-400/30 p-3"><div class="text-center text-violet-200 font-extrabold mb-2">Nükleotid yapısı</div><div class="flex items-center justify-center gap-2 flex-wrap"><span class="rounded-full px-3 py-2 bg-amber-400 text-slate-950 font-extrabold">Fosfat</span><span class="text-cyan-200">—</span><span class="rounded-lg px-3 py-2 bg-cyan-400 text-slate-950 font-extrabold">Şeker</span><span class="text-cyan-200">—</span><span class="rounded-xl px-3 py-2 bg-fuchsia-400 text-slate-950 font-extrabold">Baz</span></div><div class="text-center text-[10px] text-slate-300 mt-2">A • T • G • C</div></div>`;
+      const actions = zoomStep < 3
+        ? [{ label: `Yakınlaştır: ${zoomInfo[zoomStep + 1][0]} →`, onClick: () => advanceZoom() }]
+        : [{ label: "DNA onarım laboratuvarına geç →", onClick: startRepair }];
+      setPanel("KeDiGeNi • Zoom-In", `<p class="mb-2">Sıradaki yapı: <strong>${name}</strong><br>${description}</p>${illustration}<div class="mt-2 grid grid-cols-4 gap-1 text-[9px] text-center">${zoomInfo.map(([n], i) => `<div class="rounded-md py-1 ${i <= zoomStep ? "bg-violet-500/30 text-violet-100" : "bg-slate-800 text-slate-500"}">${n}</div>`).join("")}</div>`, actions);
+    }
+    function advanceZoom() {
+      if (zoomStep < 3) zoomStep++;
+      const [name, description] = zoomInfo[zoomStep];
+      showDialogue({ speaker: "elif", stepLabel: `Bölüm D • KeDiGeNi ${zoomStep + 1}/4`, text: `<strong>${name}:</strong> ${description}`, onNext: renderZoom });
+    }
+    function startRepair() {
+      zoomStep = 3; repairProgress = 0;
+      showDialogue({ speaker: "seda", stepLabel: "Bölüm D • DNA onarımı", text: "Onarım tezgâhında tek zincirin karşısındaki iki baz boş. Eşleşme kuralıyla boşlukları tamamlayabiliriz: <strong>A↔T</strong> ve <strong>G↔C</strong>.", onNext: () => renderRepairBase(0) });
+    }
+    function renderRepairBase(index) {
+      const pair = index === 0 ? "A → ?" : "G → ?", correct = index === 0 ? "T" : "C", options = ["A", "T", "G", "C"];
+      setPanel("DNA onarımı • Tek zincir", `<p class="mb-2">Karşı zincirdeki baz eşleşmesini tamamla:</p><div class="rounded-xl bg-slate-950/80 border border-cyan-400/30 p-3 text-center"><span class="text-lg font-extrabold tracking-widest text-cyan-200">${pair}</span></div><p class="text-[10px] text-slate-400 mt-2">Kural: Adenin–Timin, Guanin–Sitozin.</p>`, options.map(base => ({ label: `Boşluğa ${base} bazı`, onClick: () => {
+        if (base !== correct) { showDialogue({ speaker: "elif", stepLabel: "Bölüm D • Baz eşleşmesi", text: `${base} bu boşluğun tamamlayıcısı değil. Baz eşleşme kuralını kullanıp yeniden deneyebilirsin; ceza yok.`, onNext: () => renderRepairBase(index) }); return; }
+        repairProgress = index + 1;
+        if (repairProgress < 2) showDialogue({ speaker: "seda", stepLabel: "Bölüm D • İlk baz onarıldı", text: "Doğru eşleşme! Tek zincirdeki ilk boşluk tamamlandı. Şimdi ikinci boşluğu aynı kuralla onaralım.", onNext: () => renderRepairBase(1) });
+        else showDialogue({ speaker: "elif", stepLabel: "Bölüm D • Zincir tamamlandı", text: "İki boşluk da eşleşme kuralıyla tamamlandı: <strong>A→T, G→C.</strong> Şimdi daha zor bir noktayı inceleyelim: karşılıklı iki zincirde de baz yoksa ne yapılabilir?", onNext: renderThirdRepairChoice });
+      } })));
+    }
+    function renderThirdRepairChoice() {
+      setPanel("Üçüncü nokta • İki zincir boş", `<div class="rounded-xl bg-slate-950/80 border border-rose-400/35 p-3 text-center"><div class="text-xs text-slate-400">Zincir 1</div><div class="text-lg tracking-[.5em] text-rose-200">— ? —</div><div class="my-1 text-slate-600">⋮</div><div class="text-xs text-slate-400">Zincir 2</div><div class="text-lg tracking-[.5em] text-rose-200">— ? —</div></div><p class="mt-2">Karşılıklı iki bazın da bilgisi kayıp. Üç öneriyi değerlendir.</p>`, [
+        { label: "Mert: Rastgele bir baz koyalım.", onClick: () => thirdRepairChoice("random") },
+        { label: "Seda: Sıcaklıkla modifikasyon yapalım.", onClick: () => thirdRepairChoice("heat") },
+        { label: "İki zincir de boşsa bu örnekte doğru eşleşme çıkarılamaz.", onClick: () => thirdRepairChoice("unrepairable") }
+      ]);
+    }
+    function thirdRepairChoice(choice) {
+      if (choice === "random") {
+        showDialogue({ speaker: "mert", stepLabel: "Bölüm D • Çıkmaz sokak", text: "Rastgele baz eklemek eksik eski bilgiyi geri getirmez; farklı bir dizi oluşturup başka değişikliğe yol açabilir. Bunu güvenilir onarım sayamayız.", onNext: renderThirdRepairChoice }); return;
+      }
+      if (choice === "heat") {
+        showDialogue({ speaker: "seda", stepLabel: "Bölüm D • Çıkmaz sokak", text: "Sıcaklık DNA'daki kayıp baz bilgisini geri getirmez. Modifikasyon, DNA dizisindeki bu kaybı onaramaz; başka seçeneği düşünelim.", onNext: renderThirdRepairChoice }); return;
+      }
+      const rabbit = rabbits[0]; if (rabbit) { rabbit.specialCare = true; rabbit.root.position.set(-2.1, 0, -.2); rabbit.furMaterial.color.setHex(0xf472b6); }
+      setPanel("Kalıcı mutasyon • Özel bakım", "Bu örnekte iki karşılıklı baz da eksik olduğundan doğru eşleşmeyi yalnız bu parçadan çıkaramıyoruz. Değişiklik <strong>kalıcı mutasyon</strong> olarak ele alınır; yavru üreme sürüsünden çıkarılıp <strong>Özel Bakım Ünitesine</strong> alınır.", [{ label: "Fırtına alarmını dinle →", onClick: finalStorm }]);
+      showDialogue({ speaker: "elif", stepLabel: "Bölüm D • Onarım sınırı", text: "Doğru sonuç Baş Araştırmacım. İki zincirde de karşılık yoksa bu örnekte kayıp diziyi eşleşme kuralıyla belirleyemiyoruz. Tavşanı üreme sürüsünden çıkarıp özel bakım ünitesine alıyoruz.", onNext: finalStorm });
+    }
+    function finalStorm() {
+      document.getElementById("temp-value").textContent = "−35 °C"; document.getElementById("temp-value").className = "text-sky-300"; document.getElementById("frost-overlay").classList.add("active");
+      setStage("Acil durum");
+      setPanel("Fırtına alarmı • −35 °C", "Kepler-9 Bio-Dome'da sıcaklık hızla düşüyor. Sıradaki görev için Senaryo 3 hazır.", [{ label: "Senaryo 3'e geç →", onClick: () => { window.location.href = "biyo_arena_senaryo3.html"; } }]);
+      showDialogue({ speaker: "kaan", stepLabel: "Bölüm D • Final alarmı", text: "Baş Araştırmacım, <strong>−35 °C fırtına alarmı!</strong> Bu laboratuvar görevini tamamladın. Yeni koşullara hazırlanmak için Senaryo 3'e geçiyoruz.", hideNext: true });
+    }
+
+    document.getElementById("btn-start-game").addEventListener("click", () => { initAudio(); document.getElementById("intro-overlay").classList.add("hidden"); startA(); });
+    document.getElementById("btn-mute").addEventListener("click", ev => { isMuted = !isMuted; ev.currentTarget.textContent = isMuted ? "🔇 Sessiz" : "🔊 Ses"; if (isMuted) stopSpeech(); else if (lastSpoken.text) speakLine(lastSpoken.text, lastSpoken.speaker); });
+    document.getElementById("btn-replay-voice").addEventListener("click", () => { initAudio(); if (lastSpoken.text) speakLine(lastSpoken.text, lastSpoken.speaker); });
+    loadEmbeddedVisuals();
+  </script>
+  <script src="biyo_logger.js"></script>
+</body>
+</html>
