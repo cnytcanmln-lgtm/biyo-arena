@@ -548,7 +548,7 @@
     function stopSpeech() {
       speechGeneration++;
       if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
-      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      try { if ("speechSynthesis" in window) stopStudioAudio(); window.speechSynthesis.cancel(); } catch (e) {}
       document.querySelectorAll("audio").forEach(audio => {
         try { audio.pause(); audio.currentTime = 0; } catch (e) {}
       });
@@ -571,6 +571,15 @@
         .trim();
     }
 
+    let activeStudioAudio = null;
+    function hashStr(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+      return h.toString(16).padStart(8, "0");
+    }
+    function stopStudioAudio() {
+      if (activeStudioAudio) { try { activeStudioAudio.pause(); activeStudioAudio.currentTime = 0; } catch (e) {} activeStudioAudio = null; }
+    }
     function speakLine(htmlText, speaker = "narrator", choices = null, onComplete = null) {
       const generation = ++speechGeneration;
       let fullText = cleanForSpeech(htmlText);
@@ -579,15 +588,22 @@
         fullText = `${fullText}. ${opts}`;
       }
       lastSpoken = { text: fullText, speaker };
-      if (isMuted || !("speechSynthesis" in window) || !fullText) {
+      stopStudioAudio();
+      if (isMuted || !fullText) {
         if (onComplete) onComplete();
         return;
       }
       if (speakTimer) clearTimeout(speakTimer);
-      try {
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.resume();
-      } catch (e) {}
+      try { stopStudioAudio(); window.speechSynthesis.cancel(); } catch (e) {}
+      const key = `${speaker}_${hashStr(speaker + "|" + fullText)}`;
+      const audio = new Audio(`assets/sesler_s2_b1/${key}.mp3`);
+      activeStudioAudio = audio;
+      let fellBack = false;
+      const runTTS = () => {
+        if (fellBack || generation !== speechGeneration) return;
+        fellBack = true;
+        if (!("speechSynthesis" in window)) { if (onComplete) onComplete(); return; }
+        try { stopStudioAudio(); window.speechSynthesis.cancel(); window.speechSynthesis.resume(); } catch (e) {}
       speakTimer = setTimeout(() => {
         if (generation !== speechGeneration) return;
         try {
@@ -617,6 +633,12 @@
           if (onComplete) onComplete();
         }
       }, 85);
+      };
+      audio.onplay = () => { if (generation === speechGeneration) setSpeakBtnState("speaking"); };
+      audio.onended = () => { if (generation !== speechGeneration) return; activeStudioAudio = null; setSpeakBtnState("idle"); if (onComplete) onComplete(); };
+      audio.onerror = () => runTTS();
+      const pr = audio.play();
+      if (pr && pr.catch) pr.catch(() => runTTS());
     }
 
     // =========================================================================
