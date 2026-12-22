@@ -566,7 +566,7 @@
     function sfxError() { playTone(260, 0.16, "sawtooth", 0.05); playTone(210, 0.22, "sawtooth", 0.05, 0.12); }
     function sfxIsolate() { playTone(660, 0.09, "sine", 0.07); playTone(880, 0.12, "triangle", 0.07, 0.08); }
 
-    let lastSpoken = { text: "", speaker: "narrator" }, cachedVoices = [], speakTimer = null, currentUtter = null;
+    let lastSpoken = { text: "", speaker: "narrator" }, cachedVoices = [], speakTimer = null, currentUtter = null, speechGeneration = 0;
     const VOICE_PROFILES = {
       narrator: { pitch: 1.0, rate: 1.02, gender: "any" },
       elif:     { pitch: 1.16, rate: 1.02, gender: "female" },
@@ -602,9 +602,11 @@
       return h.toString(16).padStart(8, "0");
     }
     function stopSpeech() {
+      speechGeneration++;
       if (activeStudioAudio) { try { activeStudioAudio.pause(); activeStudioAudio.currentTime = 0; } catch (e) {} activeStudioAudio = null; }
       if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
       try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      currentUtter = null;
       setSpeakBtnState("idle");
     }
     function cleanForSpeech(htmlText) {
@@ -613,47 +615,59 @@
         .replace(/2n\s*=\s*44/gi, "iki en eşittir 44").replace(/n\s*=\s*22/gi, "en eşittir 22")
         .replace(/\s+/g, " ").trim();
     }
-    function speakLine(htmlText, speaker = "narrator", choices = null) {
+    function speakLine(htmlText, speaker = "narrator", choices = null, onComplete = null) {
       let fullText = cleanForSpeech(htmlText);
       if (choices && choices.length) {
         fullText += ". " + choices.map(c => `${c.badge ? c.badge + " seçeneği: " : ""}${cleanForSpeech(c.label)}`).join(". ");
       }
       lastSpoken = { text: fullText, speaker };
-      if (isMuted || !fullText) return;
       stopSpeech();
+      const generation = speechGeneration;
+      let completed = false;
+      const finish = () => {
+        if (completed || generation !== speechGeneration) return;
+        completed = true;
+        setSpeakBtnState("idle");
+        if (onComplete) onComplete();
+      };
+      if (isMuted || !fullText) { finish(); return; }
       const key = `${speaker}_${hashStr(speaker + "|" + cleanForSpeech(htmlText))}`;
       const audio = new Audio(`assets/sesler_s2/${key}.mp3`);
       activeStudioAudio = audio;
-      audio.onplay = () => setSpeakBtnState("speaking");
-      audio.onended = () => { if (activeStudioAudio === audio) activeStudioAudio = null; setSpeakBtnState("idle"); };
-      audio.onerror = () => {
-        if (activeStudioAudio !== audio) return;
+      audio.onplay = () => { if (generation === speechGeneration) setSpeakBtnState("speaking"); };
+      audio.onended = () => {
+        if (generation !== speechGeneration || activeStudioAudio !== audio) return;
         activeStudioAudio = null;
-        if (!("speechSynthesis" in window)) return;
-        const u = new SpeechSynthesisUtterance(fullText); u.lang = "tr-TR";
-        const p = VOICE_PROFILES[speaker] || VOICE_PROFILES.narrator;
-        const v = pickTurkishVoice(p.gender); if (v) u.voice = v;
-        u.pitch = p.gender === "female" ? 1.45 : p.pitch; u.rate = p.rate;
-        u.onstart = () => setSpeakBtnState("speaking"); u.onend = () => setSpeakBtnState("idle");
-        currentUtter = u; window.speechSynthesis.speak(u);
+        finish();
       };
-      audio.play().catch(() => { if (audio.onerror) audio.onerror(); });
-      return;
-      if (speakTimer) clearTimeout(speakTimer);
-      try { window.speechSynthesis.cancel(); window.speechSynthesis.resume(); } catch (e) {}
-      speakTimer = setTimeout(() => {
-        try {
-          const u = new SpeechSynthesisUtterance(fullText);
-          u.lang = "tr-TR";
-          const p = VOICE_PROFILES[speaker] || VOICE_PROFILES.narrator;
-          const v = pickTurkishVoice(p.gender); if (v) u.voice = v;
-          u.pitch = p.pitch; u.rate = p.rate;
-          u.onstart = () => setSpeakBtnState("speaking");
-          u.onend = () => setSpeakBtnState("idle");
-          u.onerror = () => setSpeakBtnState("idle");
-          currentUtter = u; window.speechSynthesis.speak(u);
-        } catch (e) { setSpeakBtnState("idle"); }
-      }, 85);
+      let fallbackStarted = false;
+      const runTTS = () => {
+        if (fallbackStarted || generation !== speechGeneration) return;
+        fallbackStarted = true;
+        activeStudioAudio = null;
+        if (!("speechSynthesis" in window)) { finish(); return; }
+        try { window.speechSynthesis.cancel(); window.speechSynthesis.resume(); } catch (e) {}
+        speakTimer = setTimeout(() => {
+          if (generation !== speechGeneration) return;
+          try {
+            const utter = new SpeechSynthesisUtterance(fullText);
+            utter.lang = "tr-TR";
+            const p = VOICE_PROFILES[speaker] || VOICE_PROFILES.narrator;
+            const v = pickTurkishVoice(p.gender); if (v) utter.voice = v;
+            utter.pitch = p.gender === "female" ? 1.45 : p.pitch; utter.rate = p.rate;
+            utter.onstart = () => { if (generation === speechGeneration) setSpeakBtnState("speaking"); };
+            utter.onend = finish;
+            utter.onerror = finish;
+            currentUtter = utter;
+            window.speechSynthesis.speak(utter);
+          } catch (e) { finish(); }
+        }, 85);
+      };
+      audio.onerror = () => {
+        if (generation !== speechGeneration || activeStudioAudio !== audio) return;
+        runTTS();
+      };
+      audio.play().catch(runTTS);
     }
 
     // THREE.JS — ÇOKLU 3B TAVŞAN KOLONİSİ
@@ -1126,14 +1140,25 @@
       else { nw.classList.remove("hidden"); document.getElementById("btn-next-label").textContent = nextLabel; nb.onclick = () => { sfxClick(); if (onNext) onNext(); }; }
     }
 
-    function showQuizFeedback(isGood, htmlMsg, speakerForVoice = "elif", withElifAvatar = false) {
+    function showQuizFeedback(isGood, htmlMsg, speakerForVoice = "elif", withElifAvatar = false, onSpeechEnd = null) {
       const fb = document.getElementById("quiz-feedback");
       fb.classList.remove("hidden");
       fb.className = "mb-2.5 p-2.5 rounded-xl text-xs leading-relaxed border flex items-start gap-2.5 " + (isGood ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-100" : "bg-amber-500/20 border-amber-400/50 text-amber-50");
       fb.innerHTML = withElifAvatar
         ? `<img src="${AVATARS.elif}" alt="Dr. Elif" class="w-9 h-9 rounded-lg object-cover border border-emerald-400 shrink-0" /><div><div class="text-[10px] font-extrabold text-emerald-300 uppercase mb-0.5">Dr. Elif Araya Giriyor:</div><div>${htmlMsg}</div></div>`
         : `<div>${htmlMsg}</div>`;
-      speakLine(htmlMsg, speakerForVoice);
+      if (onSpeechEnd) {
+        let completed = false;
+        let fallbackTimer;
+        const finish = () => {
+          if (completed) return;
+          completed = true;
+          clearTimeout(fallbackTimer);
+          onSpeechEnd();
+        };
+        fallbackTimer = setTimeout(finish, Math.max(2400, cleanForSpeech(htmlMsg).length * 125));
+        speakLine(htmlMsg, speakerForVoice, null, finish);
+      } else speakLine(htmlMsg, speakerForVoice);
     }
     function recordAttempt(qId, isCorrect) {
       if (!state.quizAttempts[qId]) { state.quizAttempts[qId] = 1; if (isCorrect) state.firstTryCorrect++; }
@@ -1902,11 +1927,10 @@
             label: "Yapay Seçilim (Islah) — insanlar tarafından istenen özelliklere sahip canlıların bilinçli seçilip eşleştirilmesidir.",
             onSelect: () => {
               recordAttempt("q3", true); sfxSuccess(); updateChecklist("art_sel", { done: true });
-              showQuizFeedback(true, "✓ <strong>Kusursuz Baş Araştırmacım!</strong> Doğada ortam koşulları elerse <em>Doğal Seçilim</em>; insanlar bilinçli seçip eşleştirirse <strong>Yapay Seçilim (Islah)</strong> olur!", "elif");
-              setTimeout(() => {
+              showQuizFeedback(true, "✓ <strong>Kusursuz Baş Araştırmacım!</strong> Doğada ortam koşulları elerse <em>Doğal Seçilim</em>; insanlar bilinçli seçip eşleştirirse <strong>Yapay Seçilim (Islah)</strong> olur!", "elif", false, () => {
                 document.getElementById("stat-correct").textContent = `${state.firstTryCorrect}/3`;
                 document.getElementById("summary-modal").classList.remove("hidden");
-              }, 2400);
+              });
             }
           },
           {

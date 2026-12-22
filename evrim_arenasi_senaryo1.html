@@ -2421,7 +2421,7 @@
         '🎓 BİLİMSEL GÖREV TAMAMLANDI', 'gold',
         [{ txt: '🧬 Mitoz & Mutasyon', cls: 'ok' }, { txt: '🛡️ Biyogüvenlik & Eleme', cls: 'gold' }, { txt: '🚀 Sıradaki: Ötegezegen & Tavşan', cls: 'ok' }],
         [{
-          kim: 'elif', replikId: null,
+          kim: 'elif', replikId: 'final_tebrik',
           metin: 'Tebrikler Baş Araştırmacı! Kronik kolit hastasını bilimsel yöntemle kurtardık. Şimdi Uzay Ajansı bizi Ötegezegen Tavşan Adaptasyon Projesi için bekliyor!',
           ozelButonlar: [
             { etiket: '📓 Laboratuvar Defterini Gör', cls: 'secondary-btn', onClick: () => defterAc() },
@@ -2480,7 +2480,7 @@
         if (sim.phase === 'beta_krizi') {
           betaRadyasyonKonusmasiBitti = false;
           betaSonucBekliyor = false;
-          canliKonus('seda', 'Yüksek doz radyasyon veriliyor! Saldırgan Beta\'nın DNA\'sı parçalanıyor!', null, 3400, () => {
+          canliKonus('seda', 'Yüksek doz radyasyon veriliyor! Saldırgan Beta\'nın DNA\'sı parçalanıyor!', 'seda_beta_rad', 3400, () => {
             betaRadyasyonKonusmasiBitti = true;
             if (betaSonucBekliyor) {
               betaSonucBekliyor = false;

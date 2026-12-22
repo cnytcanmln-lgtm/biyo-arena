@@ -220,7 +220,7 @@
     platform.position.y = -1.06; scene.add(platform);
     const platformRing = new THREE.Mesh(new THREE.RingGeometry(4.38, 4.56, 56), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: .62 }));
     platformRing.rotation.x = -Math.PI / 2; platformRing.position.y = -.96; scene.add(platformRing);
-    const rabbits = []; let nextRabbitId = 1, interactionMode = "idle", selectedColonyRabbit = null, currentCrossRound = 0, zoomStep = -1, repairProgress = 0;
+    const rabbits = []; let nextRabbitId = 1, interactionMode = "idle", selectedColonyRabbit = null, currentCrossRound = 0, zoomStep = 0, repairProgress = 0;
     const rabbitById = id => rabbits.find(r => r.id === id);
     const coatColors = { cocoa: 0x9a6849, cream: 0xd8b38a, white: 0xf1eee5, silver: 0xabb7c4, gold: 0xb58a4c };
     function createRabbit({ x = 0, z = 0, genotype = "Kk", coat = "cocoa", scale = .8, label = "" } = {}) {
@@ -329,8 +329,8 @@
       const compact = window.innerWidth <= 640, parentX = compact ? 1.05 : 2.25, litterStart = compact ? -.96 : -1.8, litterStep = compact ? .64 : 1.2;
       createRabbit({ x: -parentX, z: .55, genotype: "Kk", coat: "cocoa", scale: .78, label: "Anne" });
       createRabbit({ x: parentX, z: .55, genotype: "Kk", coat: "cocoa", scale: .78, label: "Baba" });
-      ["KK", "Kk", "Kk", "kk"].forEach((g, i) => createRabbit({ x: litterStart + i * litterStep, z: -.95, genotype: g, coat: i % 2 ? "cocoa" : "cream", scale: .58, label: "Yavru" }));
-      setPanel("Sürpriz yavrular", "Ebeveynler kısa kulaklı olsa da yavrular arasında <strong>uzun kulaklı</strong> bir birey var. Ekibin iki fikri var; sonucu kanıtlarla sınayalım.");
+      ["KK", "Kk", "Kk", "kk"].forEach((g, i) => createRabbit({ x: litterStart + i * litterStep, z: -.95, genotype: g, coat: "cocoa", scale: .58, label: "Yavru" }));
+      setPanel("Sürpriz yavrular • Olası bir örnek", "Bu dört yavru, <strong>Kk × Kk</strong> çaprazlamasında görülebilecek olası sonuçlardan yalnızca bir örnektir; dört yavrunun dağılımı her seferinde değişebilir. Her yavrunun uzun kulaklı olma olasılığı <strong>%25</strong>. Ekibin iki fikri var; sonucu kanıtlarla sınayalım.");
       showDialogue({ speaker: "seda", stepLabel: "Bölüm A • Sürpriz!", text: "Baş Araştırmacım, yavrulardan birinin kulakları uzun! Acaba bir <strong>radyasyon sızıntısı yeni mutasyona</strong> mı yol açtı?", onNext: () => showDialogue({ speaker: "mert", stepLabel: "Bölüm A • Hipotezler", text: "Belki de kubbe sıcaktı ve kulaklar uzadı; bir <strong>sıcaklık modifikasyonu</strong> olabilir mi? Üç olasılığı ölçümlerle konuşalım.", onNext: renderHypothesisPanel }) });
     }
     function evidenceMarkup() {
@@ -524,7 +524,7 @@
     }
 
     function startD() {
-      setStage("D • DNA onarımı"); clearRabbits(); interactionMode = "idle";
+      setStage("D • DNA onarımı"); clearRabbits(); interactionMode = "idle"; zoomStep = 0;
       createRabbit({ x: -1.2, z: .1, genotype: "Hh", coat: "gold", scale: .83, label: "Anomalili yavru" }); addRadiationLamp();
       setPanel("Beklenmedik olay", "Radyasyon lambası devrede; tavşanın kürk renginde ve direnç göstergesinde farklılık gözlendi.");
       showDialogue({ speaker: "mert", stepLabel: "Bölüm D • Kazara ışınlanma", text: "Baş Araştırmacım, yanlışlıkla radyasyon lambasına çarptım! Bir yavrunun kürkünde ve direnç göstergesinde anomali çıktı. Bu rastlantısal değişimin nerede olduğunu KeDiGeNi ile adım adım izleyelim.", onNext: () => showDialogue({ speaker: "elif", stepLabel: "Bölüm D • KeDiGeNi", text: "Mutasyon DNA dizisinde değişiklik oluşturabilir. Yakınlaştırma sırası büyük yapıdan küçük yapıtaşa doğru şöyle ilerliyor: <strong>Kromozom → DNA → Gen → Nükleotid</strong>.", onNext: renderZoom }) });

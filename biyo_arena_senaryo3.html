@@ -231,9 +231,9 @@
     function createPlant(x, z, scale = 1) {
       const root = new THREE.Group(), leaves = [];
       const soil = new THREE.Mesh(new THREE.CylinderGeometry(.34, .4, .18, 12), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 1 })); soil.position.y = .08; root.add(soil);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(.035, .055, .5, 8), new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: .8 })); stem.position.y = .42; root.add(stem);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(.035, .055, .5, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: .8 })); stem.position.y = .42; root.add(stem);
       for (let i = 0; i < 5; i++) {
-        const leaf = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x052e16, roughness: .65 }));
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), new THREE.MeshStandardMaterial({ color: 0x9bd5e7, emissive: 0x164e63, emissiveIntensity: .08, roughness: .65 }));
         leaf.scale.set(.55, 1.35, .28); leaf.position.set(Math.cos(i * 1.25) * .19, .36 + i * .12, Math.sin(i * 1.25) * .17); leaf.rotation.z = Math.cos(i * 1.25) * .55; leaf.rotation.x = Math.sin(i * 1.25) * .3; root.add(leaf); leaves.push(leaf);
       }
       root.position.set(x, -.98, z); root.scale.setScalar(scale); scene.add(root); plants.push({ root, leaves, stem });
