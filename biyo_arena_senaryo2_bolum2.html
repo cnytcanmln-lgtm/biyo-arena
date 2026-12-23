@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Biyo-Arena — Senaryo 2 / Bölüm 2.2: Mutasyon, Mayoz, Doğal Seçilim, Varyasyon ve Yapay Seçilim</title>
+  <script src="biyo_progress.js"></script>
+  <script>if (!window.BiyoProgress) { document.documentElement.style.display = "none"; window.location.replace("index.html"); }</script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
@@ -28,9 +30,11 @@
     #frost-overlay.active { opacity: 1; }
     #three-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; display: block; }
     .glass-panel {
-      background: rgba(9, 18, 34, 0.87); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(56, 189, 248, 0.28); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      background: rgba(9, 18, 34, 0.9); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.34); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
+    button, a, [role="button"] { min-height: 44px; max-width: 100%; touch-action: manipulation; overflow-wrap: anywhere; line-height: 1.35; }
+    button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 3px solid #fde68a; outline-offset: 2px; }
     .char-ring-elif { border-color: #34d399; box-shadow: 0 0 18px rgba(52, 211, 153, 0.4); }
     .char-ring-mert { border-color: #fbbf24; box-shadow: 0 0 18px rgba(251, 191, 36, 0.4); }
     .char-ring-seda { border-color: #f472b6; box-shadow: 0 0 18px rgba(244, 114, 182, 0.4); }
@@ -206,6 +210,7 @@
           ← 2.1
         </button>
 
+        <button id="btn-reset-chapter" type="button" class="glass-panel rounded-xl px-2.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/20 transition">↻ Bölümü Başa Al</button>
         <button id="btn-mute" type="button" class="glass-panel rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700/60 transition">
           🔊 Ses
         </button>
@@ -544,19 +549,29 @@
 
     let audioCtx = null, isMuted = false;
     function initAudio() {
-      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      try {
+        if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+        if (audioCtx && audioCtx.state === "suspended") {
+          const resumed = audioCtx.resume();
+          if (resumed && resumed.catch) resumed.catch(() => {});
+        }
+      } catch (e) {}
     }
+    document.addEventListener("PointerEvent" in window ? "pointerdown" : "touchstart", () => {
+      try { initAudio(); } catch (e) {}
+    }, { once: true, passive: true });
     function playTone(freq, duration = 0.14, type = "sine", vol = 0.08, delay = 0) {
       if (isMuted || !audioCtx) return;
-      const now = audioCtx.currentTime + delay;
-      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-      osc.type = type; osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(now); osc.stop(now + duration + 0.02);
+      try {
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + duration + 0.02);
+      } catch (e) {}
     }
     function sfxClick() { playTone(520, 0.08, "triangle", 0.06); }
     function sfxNoChange() { playTone(380, 0.09, "sine", 0.05); }
@@ -667,7 +682,8 @@
         if (generation !== speechGeneration || activeStudioAudio !== audio) return;
         runTTS();
       };
-      audio.play().catch(runTTS);
+      try { const playback = audio.play(); if (playback && playback.catch) playback.catch(runTTS); }
+      catch (e) { runTTS(); }
     }
 
     // THREE.JS — ÇOKLU 3B TAVŞAN KOLONİSİ
@@ -678,8 +694,8 @@
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 2.75, 8.6); camera.lookAt(0, 0.05, 0);
 
-    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.98));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9); dirLight.position.set(4.5, 9, 5.5); scene.add(dirLight);
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.03));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.98); dirLight.position.set(4.5, 9, 5.5); scene.add(dirLight);
     const rimLight = new THREE.PointLight(0x38bdf8, 0.75, 20); rimLight.position.set(-4, 3, -2); scene.add(rimLight);
 
     function createFurTexture(baseHex, strokeHex, spots = false) {
@@ -1929,6 +1945,7 @@
               recordAttempt("q3", true); sfxSuccess(); updateChecklist("art_sel", { done: true });
               showQuizFeedback(true, "✓ <strong>Kusursuz Baş Araştırmacım!</strong> Doğada ortam koşulları elerse <em>Doğal Seçilim</em>; insanlar bilinçli seçip eşleştirirse <strong>Yapay Seçilim (Islah)</strong> olur!", "elif", false, () => {
                 document.getElementById("stat-correct").textContent = `${state.firstTryCorrect}/3`;
+                if (window.BiyoProgress) window.BiyoProgress.complete();
                 document.getElementById("summary-modal").classList.remove("hidden");
               });
             }

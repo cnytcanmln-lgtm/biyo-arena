@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Biyo-Arena — Senaryo 2 / Bölüm 2.1: Buz Mucizesi (Kepler-9 Biyo-Kubbe)</title>
+  <script src="biyo_progress.js"></script>
+  <script>if (!window.BiyoProgress) { document.documentElement.style.display = "none"; window.location.replace("index.html"); }</script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
@@ -65,12 +67,14 @@
     }
 
     .glass-panel {
-      background: rgba(9, 18, 34, 0.85);
+      background: rgba(9, 18, 34, 0.89);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(56, 189, 248, 0.28);
+      border: 1px solid rgba(56, 189, 248, 0.34);
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
+    button, a, [role="button"] { min-height: 44px; max-width: 100%; touch-action: manipulation; overflow-wrap: anywhere; line-height: 1.35; }
+    button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 3px solid #fde68a; outline-offset: 2px; }
 
     .char-ring-elif { border-color: #34d399; box-shadow: 0 0 18px rgba(52, 211, 153, 0.4); }
     .char-ring-mert { border-color: #fbbf24; box-shadow: 0 0 18px rgba(251, 191, 36, 0.4); }
@@ -169,8 +173,8 @@
         </button>
 
         <!-- Ses Aç/Kapat -->
-        <!--TEST_NAV--><button type="button" onclick="window.location.href='biyo_arena_senaryo2_bolum2.html'" class="glass-panel rounded-xl px-2.5 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-500/20 transition">?? 2.2 (Test)</button><!--/TEST_NAV-->
         <button id="btn-back-s1" type="button" onclick="window.location.href='evrim_arenasi_senaryo1.html'" class="glass-panel rounded-xl px-2.5 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/20 transition" title="Senaryo 1 (Şifa-7)'ye Dön">← Senaryo 1</button>
+        <button id="btn-reset-chapter" type="button" class="glass-panel rounded-xl px-2.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-500/20 transition">↻ Bölümü Başa Al</button>
         <button id="btn-mute" type="button" class="glass-panel rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700/60 transition" title="Ses Efektleri">
           🔊 Ses
         </button>
@@ -448,27 +452,37 @@
     let isMuted = false;
 
     function initAudio() {
-      if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) audioCtx = new AC();
-      }
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          const resumed = audioCtx.resume();
+          if (resumed && resumed.catch) resumed.catch(() => {});
+        }
+      } catch (e) {}
     }
+    document.addEventListener("PointerEvent" in window ? "pointerdown" : "touchstart", () => {
+      try { initAudio(); } catch (e) {}
+    }, { once: true, passive: true });
 
     function playTone(freq, duration = 0.14, type = "sine", vol = 0.08, delay = 0) {
       if (isMuted || !audioCtx) return;
-      const now = audioCtx.currentTime + delay;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + duration + 0.02);
+      try {
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {}
     }
 
     function sfxClick() { playTone(520, 0.08, "triangle", 0.06); }
@@ -623,8 +637,8 @@
       audio.onplay = () => { if (generation === speechGeneration) setSpeakBtnState("speaking"); };
       audio.onended = () => { if (generation !== speechGeneration) return; activeStudioAudio = null; setSpeakBtnState("idle"); if (onComplete) onComplete(); };
       audio.onerror = () => runTTS();
-      const pr = audio.play();
-      if (pr && pr.catch) pr.catch(() => runTTS());
+      try { const pr = audio.play(); if (pr && pr.catch) pr.catch(() => runTTS()); }
+      catch (e) { runTTS(); }
     }
 
     // =========================================================================
@@ -639,8 +653,8 @@
     camera.position.set(0, 2.4, 7.9);
     camera.lookAt(0, 0.15, 0);
 
-    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.95));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.98);
     dirLight.position.set(4.5, 8.5, 5.5);
     scene.add(dirLight);
     const rimLight = new THREE.PointLight(0x38bdf8, 0.75, 18);
@@ -1831,6 +1845,7 @@
       document.getElementById("next-wrap").classList.add("hidden");
       document.getElementById("stat-correct").textContent = `${state.firstTryCorrect}/3`;
       document.getElementById("stat-prediction").textContent = state.playerPrediction;
+      if (window.BiyoProgress) window.BiyoProgress.complete();
       document.getElementById("summary-modal").classList.remove("hidden");
     }
 

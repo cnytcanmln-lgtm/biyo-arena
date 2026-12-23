@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Evrim Arenası — Senaryo 1: Şifa-7 Laboratuvarı</title>
+  <script src="biyo_progress.js"></script>
+  <script>if (!window.BiyoProgress) { document.documentElement.style.display = "none"; window.location.replace("index.html"); }</script>
   <script src="./three.min.js"></script>
   <script>if (typeof THREE === "undefined") { document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>'); }</script>
   <style>
@@ -24,6 +26,8 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    button, a, [role="button"] { min-height: 44px; max-width: 100%; touch-action: manipulation; overflow-wrap: anywhere; line-height: 1.35; }
+    button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
       background: var(--bg); color: var(--text);
@@ -271,7 +275,7 @@
     .char-card {
       background: rgba(14, 32, 48, 0.92); border: 2.5px solid rgba(148, 179, 199, 0.22);
       border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
-      cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      min-height: 44px; touch-action: manipulation; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .char-card:hover { transform: translateY(-3px); }
     .char-card.mert:hover { border-color: var(--orange); box-shadow: 0 8px 24px rgba(251, 146, 60, 0.28); }
@@ -421,7 +425,6 @@
       <div id="lab-choices" class="lab-choices" style="display:none;"></div>
       <div class="lab-controls">
         <button id="btn-intro-prev" class="icon-btn" type="button">◀ Geri</button>
-        <!--TEST_NAV--><button class="icon-btn" type="button" onclick="window.location.href='biyo_arena_senaryo2_bolum2.html'">?? 2.2 (Test)</button><!--/TEST_NAV-->
         <button id="btn-go-s2-intro" class="icon-btn" type="button" onclick="window.location.href='biyo_arena_senaryo2_bolum1.html'">🚀 Senaryo 2 (2.1)</button>
         <button id="btn-intro-next" class="primary-btn" type="button">Devam Et ▶</button>
       </div>
@@ -440,10 +443,10 @@
 
     <div class="hud-group">
       <button id="btn-lab-don" class="icon-btn" type="button">🏛️ Laboratuvar</button>
-      <!--TEST_NAV--><button class="icon-btn" type="button" onclick="window.location.href='biyo_arena_senaryo2_bolum2.html'">?? 2.2 (Test)</button><!--/TEST_NAV-->
       <button id="btn-go-s2-hud" class="icon-btn" type="button" onclick="window.location.href='biyo_arena_senaryo2_bolum1.html'">🚀 Senaryo 2</button>
       <button id="btn-defter" class="icon-btn" type="button">📓 Defter (<span id="defter-sayac">0</span>/5)</button>
       <button id="btn-ses" class="icon-btn" type="button">🔊 Stüdyo/Tını</button>
+      <button id="btn-reset-chapter" class="icon-btn" type="button">↻ Bölümü Başa Al</button>
     </div>
   </div>
 
@@ -628,11 +631,16 @@
         this.erkekSes = tr.find((v) => /ahmet|cem|tolga|male|erkek/i.test(v.name)) || tr[0] || null;
       }
       baslat() {
-        if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) this.ctx = new AC();
-        }
-        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            const resumed = this.ctx.resume();
+            if (resumed && resumed.catch) resumed.catch(() => {});
+          }
+        } catch (_) {}
       }
       sustur() {
         if (this.aktifAudio) {
@@ -677,8 +685,9 @@
             }
           };
           audio.onended = () => { bitti = true; if (onIlerleme) onIlerleme(metin.length); if (onBitis) onBitis(); };
-          audio.onerror = () => { if (!bitti) { bitti = true; if (onIlerleme) onIlerleme(metin.length); this.konusmaTinisi(kim); if (onBitis) setTimeout(onBitis, 1800); } };
-          audio.play().catch(() => { if (!bitti) { bitti = true; if (onIlerleme) onIlerleme(metin.length); this.konusmaTinisi(kim); if (onBitis) setTimeout(onBitis, 1800); } });
+          const oynatmaHatasi = () => { if (!bitti) { bitti = true; if (onIlerleme) onIlerleme(metin.length); this.konusmaTinisi(kim); if (onBitis) setTimeout(onBitis, 1800); } };
+          audio.onerror = oynatmaHatasi;
+          try { const oynatma = audio.play(); if (oynatma && oynatma.catch) oynatma.catch(oynatmaHatasi); } catch (e) { oynatmaHatasi(); }
         } else {
           this.konusmaTinisi(kim);
           if (onBitis) setTimeout(onBitis, 1800);
@@ -688,14 +697,16 @@
         if (this.mod === 'sessiz') return;
         this.baslat();
         if (!this.ctx) return;
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
-        osc.type = tip; osc.frequency.setValueAtTime(frekans, now);
-        if (bitis) osc.frequency.exponentialRampToValueAtTime(bitis, now + sure);
-        gain.gain.setValueAtTime(sesSev, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + sure);
-        osc.connect(gain); gain.connect(this.ctx.destination);
-        osc.start(now); osc.stop(now + sure);
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = tip; osc.frequency.setValueAtTime(frekans, now);
+          if (bitis) osc.frequency.exponentialRampToValueAtTime(bitis, now + sure);
+          gain.gain.setValueAtTime(sesSev, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + sure);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + sure);
+        } catch (_) {}
       }
       besin() { this.ton(520, 0.09, 'sine', 0.06, 780); }
       mutasyon() { this.ton(620, 0.12, 'triangle', 0.09, 880); }
@@ -707,6 +718,9 @@
       zafer() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.ton(f, 0.2, 'triangle', 0.09), i * 100)); }
     }
     const ses = new HibritSesMotoru();
+    document.addEventListener("PointerEvent" in window ? "pointerdown" : "touchstart", () => {
+      try { ses.baslat(); } catch (e) {}
+    }, { once: true, passive: true });
 
     // =========================================================================
     // 2. LABORATUVAR GİRİŞ SAHNESİ
@@ -1451,8 +1465,8 @@
 
       _kur() {
         const R = KURALLAR.ARENA_YARICAP;
-        this.scene.add(new THREE.AmbientLight(0x9bd3e6, 0.9));
-        const dir = new THREE.DirectionalLight(0xffffff, 1.15); dir.position.set(6, 16, 8); this.scene.add(dir);
+        this.scene.add(new THREE.AmbientLight(0x9bd3e6, 0.95));
+        const dir = new THREE.DirectionalLight(0xffffff, 1.2); dir.position.set(6, 16, 8); this.scene.add(dir);
         const pt = new THREE.PointLight(0x2bb5e0, 0.9, 32); pt.position.set(-8, 6, -6); this.scene.add(pt);
 
         const tabanGeo = new THREE.CircleGeometry(R + 0.6, 96); tabanGeo.rotateX(-Math.PI / 2);
@@ -2415,6 +2429,7 @@
     document.getElementById('btn-otopsi-devam').addEventListener('click', () => { document.getElementById('modal-otopsi').classList.remove('open'); brifingAc(); });
     document.getElementById('btn-kaplar-bitir').addEventListener('click', () => { document.getElementById('modal-kaplar').classList.remove('open'); zaferAc(); });
     document.getElementById('btn-zafer-tamamla').addEventListener('click', () => {
+      if (window.BiyoProgress) window.BiyoProgress.complete();
       document.getElementById('modal-zafer').classList.remove('open');
       araSahneBaslat(
         'Tebrikler! Senaryo 1 Başarıyla Tamamlandı 🏆',

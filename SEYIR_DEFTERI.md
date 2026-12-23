@@ -1,9 +1,9 @@
 # BIYO-ARENA SEYIR DEFTERI (DEVIR TESLIM BAYRAGI)
 
-## Projenin Mevcut Durumu (16 Aralik 2026)
+## Projenin Mevcut Durumu (22 Aralık 2026)
 - **Canli Adres:** https://cnytcanmln-lgtm.github.io/biyo-arena/
-- **Giris Portali (`index.html`):** Misafir modu + `OGR-01`..`OGR-30` FNV-1a hashli 4 haneli PIN girisi + 5 bolum karti aktif.
-- **Telemetri (`biyo_logger.js`):** Altyapi hazir; `BIYO_LOG_URL` saha uygulamasi baslayana kadar bos (pasif).
+- **Giris Portali (`index.html`):** Misafir girisi kaldirildi; `OGR-01`..`OGR-30` FNV-1a hashli 4 haneli PIN girisi ve ogrenci koduna bagli sirali 5 bolum karti aktif.
+- **Telemetri (`biyo_logger.js`):** Cihaz, ekran ve gorunur aktif sure alanlari hazir; `BIYO_LOG_URL` saha uygulamasi baslayana kadar bos (pasif).
 
 ## Tamamlanan Bolumler
 1. **Senaryo 1 (`evrim_arenasi_senaryo1.html`):** Bakteri kolonisi, antibiyotik direnci, mutasyon/dogal secilim simule edildi. 53 adet `edge-tts` MP3 (`assets/sesler/`) baglandi.
@@ -21,7 +21,7 @@
    - Senaryo 1 petri kabi, bakteri modelleri/bolunme animasyonu ve besin/antibiyotik efektlerinin daha gercekci ve surukleyici hale getirilmesi.
    - Bolum 2.1 ve 2.2'de 3D tavsanlarin (kulak, tuy, yag dokusu farklari), Kepler-9 Bio-Dome bitki ortusunun (obur tavsanlarin yedigi bitkiler) ve mayoz/DNA gorsellerinin estetik ve bilimsel olarak guclendirilmesi.
 3. **Akilli Tahta & Tablet Uyumlulugu:** Sinif ici akilli tahta ve mobil ekranlarda buton/panel cakismalarinin tespiti.
-4. **Saha Oncesi Bekleyenler (Simdilik Dokunma):** `<!--TEST_NAV-->` hizli gecis butonlari saha testi oncesi tek komutla temizlenecek; `BIYO_LOG_URL` daha sonra baglanacak.
+4. **Saha Oncesi Bekleyenler:** `<!--TEST_NAV-->` hizli gecisleri Senaryo 1 ve Bolum 2.1'den kaldirildi; `BIYO_LOG_URL` saha uygulamasi baslayana kadar bos birakilacak.
 ---
 
 ## BAYRAK YARISI (4 ETAPLI AJAN DEVİR TESLİM PLANI)
@@ -42,3 +42,4 @@ Her ajan yalnizca kendi etabindaki gorevi yapar, bitirince kutuyu `[x]` isaretle
 [19 Aralık 2026 - Junie - Senaryo 3] Final görevinde −35°C fırtına/ıslah zaman çıkmazı, üç adımlı antifriz geni aktarımı ve bitki testi, klonlama çeşitlilik tartışması, serbest sıralı beş anı kartı ve mezuniyet sertifikası oluşturuldu. Senaryo 3 portal kartı eklendi; tasarım 360 px ve 1280×720 hedeflerine göre düzenlendi, 2.2’den gömülü ekip/kubbe görselleri yükleniyor. Yeni sesler için `assets/sesler_s3/` FNV-1a MP3 araması ve TTS yedeği ile `biyo_logger.js` bağlantısı kullanılıyor; ses klasörü henüz bulunmadığından replikler TTS’e düşer. Değişen dosyalar: `biyo_arena_senaryo3.html`, `index.html`, `SEYIR_DEFTERI.md`. Terminal/shell/git/node ve tarayıcı testi kullanıcı kısıtı nedeniyle çalıştırılmadı; ekranlarda görsel kontrol takip işidir.
 [20 Aralık 2026 - Junie - Salt-okunur denetim] Beş oyun sayfası için satır referanslı hata/görsel/ses denetim raporu (`HATA_VE_GORSEL_RAPORU.md`) ve FNV-1a eşleşmelerini tarayan, Gemini/Edge TTS ile statik replik MP3’ü üretebilen araç (`ses_denetle_ve_uret.py`) eklendi. Beş HTML oyun dosyası değiştirilmedi; ses klasörü envanteri sırasıyla 57/21/49/37/14 MP3 olarak doğrulandı. Kullanıcı kısıtı nedeniyle Python aracı, terminal komutu veya tarayıcı testi çalıştırılmadı; `--sadece-denetle` çıktısındaki tam replik/hash eşleşme tablosu çalıştırma izni bekliyor.
 [20 Aralık 2026 - Junie - Onaylı hata düzeltmeleri] Bölüm 2.1’de Himalaya tavşanının DNA dizisi/okuma yönü sabit tutularak pigment enziminin sıcaklığa bağlı etkinliği ve ses bitimine bağlı quiz geçişi düzenlendi; Bölüm 2.2 özeti de MP3/TTS tamamlanması veya güvenlik yedeğinde açılır. Bölüm 2.3 KeDiGeNi yakınlaştırması Kromozom’dan başlar; dört yavru olasılık örneği olarak etiketlenip kürkleri tutarlılaştırıldı. Senaryo 3 bitkileri girişten itibaren buzlu tonda, gen aktarımı sonrası yeşil; Senaryo 1 final ve Seda radyasyon repliklerine `final_tebrik` / `seda_beta_rad` kimlikleri verildi. Değişen dosyalar: `biyo_arena_senaryo2_bolum1.html`, `biyo_arena_senaryo2_bolum2.html`, `biyo_arena_senaryo2_bolum3.html`, `biyo_arena_senaryo3.html`, `evrim_arenasi_senaryo1.html`, `SEYIR_DEFTERI.md`. `<!--TEST_NAV-->` alanları korunmuştur; terminal/shell/git/node ve tarayıcı testi çalıştırılmamıştır.
+[22 Aralık 2026 - Junie - Mobil ergonomi / saha kilidi / telemetri] Beş oyun sayfasına 44 px dokunma hedefleri, dokunma hareketi, ilk kullanıcı dokunuşunda sessiz ses açma ve ses hatalarında güvenli yedek akış eklendi; Three.js DPR üst sınırı 2, ışık/panel okunabilirliği hafifçe artırıldı. `index.html` misafir girişini kaldırdı; PIN doğrulaması korunarak oturum `sessionStorage`’a taşındı. Yeni `biyo_progress.js` modülü öğrenci koduna göre `localStorage` ilerlemesi, sıralı kilit, kaldığı bölüm vurgusu ve kilitleri koruyan onaylı bölüm sıfırlamasını yönetiyor; tamamlanma noktaları beş bölüme bağlandı, Senaryo 1 ve Bölüm 2.1 `<!--TEST_NAV-->` geçişleri kaldırıldı. `biyo_logger.js` cihaz/ekran/aktif süre alanlarını, 30 saniyelik nabzı ve kapanış `sendBeacon` gönderimini ekledi; `BIYO_LOG_URL` boşken ağ isteği yok. Değişen dosyalar: `index.html`, `biyo_progress.js`, beş oyun HTML dosyası, `biyo_logger.js`, `SEYIR_DEFTERI.md`. Diyalog metinleri, `replikId`, `cleanForSpeech()` ve MP3 hash akışı değiştirilmedi. Terminal/shell/git/node ve tarayıcı testi kullanıcı kısıtı nedeniyle çalıştırılmadı; 360–430 px, tablet ve 1280×720 gerçek cihaz görünüm kontrolü saha öncesi sürüyor.

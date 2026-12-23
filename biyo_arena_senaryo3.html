@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Biyo-Arena — Senaryo 3: Biyoteknoloji Merkezi & Büyük Final</title>
+  <script src="biyo_progress.js"></script>
+  <script>if (!window.BiyoProgress) { document.documentElement.style.display = "none"; window.location.replace("index.html"); }</script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="three.min.js"></script>
   <style>
@@ -16,7 +18,9 @@
     #frost-overlay { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .8s ease; background: radial-gradient(circle, transparent 34%, rgba(56,189,248,.58) 100%); box-shadow: inset 0 0 110px rgba(186,230,253,.62); }
     #frost-overlay.active { opacity: 1; }
     #three-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 3; }
-    .glass-panel { background: rgba(9,18,34,.9); border: 1px solid rgba(56,189,248,.3); box-shadow: 0 12px 32px rgba(0,0,0,.45); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .glass-panel { background: rgba(9,18,34,.92); border: 1px solid rgba(56,189,248,.36); box-shadow: 0 12px 32px rgba(0,0,0,.45); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    button, a, [role="button"] { min-height: 44px; max-width: 100%; touch-action: manipulation; overflow-wrap: anywhere; line-height: 1.35; }
+    button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 3px solid #fde68a; outline-offset: 2px; }
     .ring-elif { border-color: #34d399; box-shadow: 0 0 18px rgba(52,211,153,.35); }
     .ring-mert { border-color: #fbbf24; box-shadow: 0 0 18px rgba(251,191,36,.35); }
     .ring-seda { border-color: #f472b6; box-shadow: 0 0 18px rgba(244,114,182,.35); }
@@ -68,6 +72,7 @@
       <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
         <div class="glass-panel rounded-xl px-2.5 py-1.5 text-[10px] sm:text-xs font-bold"><span class="text-slate-400">AŞAMA:</span> <span id="stage-label" class="text-cyan-200">Hazırlık</span></div>
         <div class="glass-panel rounded-xl px-2.5 py-1.5 text-[10px] sm:text-xs font-bold"><span class="text-slate-400">KUBBE:</span> <span id="temp-value" class="text-sky-300">−35 °C</span></div>
+        <button id="btn-reset-chapter" type="button" class="hit-target glass-panel rounded-xl px-3 py-1.5 text-xs font-bold text-amber-200">↻ Bölümü Başa Al</button>
         <button id="btn-mute" type="button" class="hit-target glass-panel rounded-xl px-3 py-1.5 text-xs font-bold text-slate-200">🔊 Ses</button>
         <a href="index.html" class="hit-target glass-panel rounded-xl px-3 py-1.5 text-xs font-bold text-slate-200 inline-flex items-center">← Portal</a>
       </div>
@@ -140,12 +145,26 @@
     const AVATARS = {};
     let activeStudioAudio = null, isMuted = false, speechGeneration = 0, lastSpoken = { text: "", speaker: "narrator" }, currentUtter = null;
     let audioCtx = null;
-    function initAudio() { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); } if (audioCtx && audioCtx.state === "suspended") audioCtx.resume(); }
+    function initAudio() {
+      try { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); } }
+      catch (e) { return; }
+      try {
+        if (audioCtx && audioCtx.state === "suspended") {
+          const resumed = audioCtx.resume();
+          if (resumed && resumed.catch) resumed.catch(() => {});
+        }
+      } catch (e) {}
+    }
+    document.addEventListener("PointerEvent" in window ? "pointerdown" : "touchstart", () => {
+      try { initAudio(); } catch (e) {}
+    }, { once: true, passive: true });
     function playClickTone() {
       if (isMuted || !audioCtx) return;
-      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), now = audioCtx.currentTime;
-      osc.type = "triangle"; osc.frequency.setValueAtTime(520, now); gain.gain.setValueAtTime(.055, now); gain.gain.exponentialRampToValueAtTime(.0001, now + .11);
-      osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + .12);
+      try {
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), now = audioCtx.currentTime;
+        osc.type = "triangle"; osc.frequency.setValueAtTime(520, now); gain.gain.setValueAtTime(.055, now); gain.gain.exponentialRampToValueAtTime(.0001, now + .11);
+        osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + .12);
+      } catch (e) {}
     }
     function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, "0"); }
     function cleanForSpeech(text) { return (text || "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "ve").replace(/[-−]35\s*°C/g, "eksi 35 derece").replace(/48\s*saat/g, "kırk sekiz saat").replace(/12\s*yıl/g, "on iki yıl").replace(/\s+/g, " ").trim(); }
@@ -180,12 +199,13 @@
         utter.pitch = speaker === "kaan" ? .86 : (speaker === "seda" || speaker === "elif" ? 1.18 : 1.02);
         utter.rate = speaker === "mert" ? 1.06 : 1;
         utter.onstart = () => setSpeakState(true); utter.onend = () => setSpeakState(false); utter.onerror = () => setSpeakState(false);
-        currentUtter = utter; window.speechSynthesis.speak(utter);
+        currentUtter = utter; try { window.speechSynthesis.speak(utter); } catch (e) { setSpeakState(false); }
       };
       audio.onplay = () => setSpeakState(true);
       audio.onended = () => { if (activeStudioAudio === audio) activeStudioAudio = null; setSpeakState(false); };
       audio.onerror = fallbackToTts;
-      audio.play().catch(fallbackToTts);
+      try { const playback = audio.play(); if (playback && playback.catch) playback.catch(fallbackToTts); }
+      catch (e) { fallbackToTts(); }
     }
     async function loadEmbeddedVisuals() {
       try {
@@ -215,12 +235,12 @@
 
     const canvas = document.getElementById("three-canvas");
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, .1, 100);
     camera.position.set(0, 2.75, 8.6); camera.lookAt(0, .05, 0);
-    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1));
-    const keyLight = new THREE.DirectionalLight(0xffffff, .95); keyLight.position.set(4, 8, 5); scene.add(keyLight);
+    scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.05));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.05); keyLight.position.set(4, 8, 5); scene.add(keyLight);
     const rimLight = new THREE.PointLight(0x38bdf8, .75, 20); rimLight.position.set(-4, 3, -2); scene.add(rimLight);
     const platform = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.8, .18, 52), new THREE.MeshPhongMaterial({ color: 0x0f2942, emissive: 0x082032, transparent: true, opacity: .48, shininess: 60 }));
     platform.position.y = -1.06; scene.add(platform);
@@ -400,7 +420,7 @@
     function finishMemoryReview() {
       setStage("E • Mezuniyet");
       setPanel("Beş anı tamamlandı • Rapor hazır", "Modifikasyon, mutasyon, doğal seçilim ve adaptasyon, yapay seçilim ve biyoteknoloji rapora eklendi.");
-      showDialogue({ speaker: "kaan", stepLabel: "Kısım E • Kutlama", text: "Beş anı da raporlandı! Kepler-9'un baş araştırmacısı olarak bilimsel akıl yürütmenle hem koloniyi kurtardın hem Dünya Bilim Konseyi raporunu tamamladın. Ekip, Baş Araştırmacımızı kutlayalım!", onNext: () => document.getElementById("certificate-overlay").classList.remove("hidden") });
+      showDialogue({ speaker: "kaan", stepLabel: "Kısım E • Kutlama", text: "Beş anı da raporlandı! Kepler-9'un baş araştırmacısı olarak bilimsel akıl yürütmenle hem koloniyi kurtardın hem Dünya Bilim Konseyi raporunu tamamladın. Ekip, Baş Araştırmacımızı kutlayalım!", onNext: () => { if (window.BiyoProgress) window.BiyoProgress.complete(); document.getElementById("certificate-overlay").classList.remove("hidden"); } });
     }
 
     document.getElementById("btn-start-game").addEventListener("click", () => { initAudio(); document.getElementById("intro-overlay").classList.add("hidden"); startA(); });

@@ -7,8 +7,12 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
-    body { font-family: 'Inter', sans-serif; background: radial-gradient(circle at top, #0f2942 0%, #060d18 70%); color: #f1f5f9; min-height: 100vh; }
+    body { font-family: 'Inter', sans-serif; background: radial-gradient(circle at top, #0f2942 0%, #060d18 70%); color: #f1f5f9; min-height: 100vh; overflow-y: auto; }
     .glass { background: rgba(9, 18, 34, 0.84); backdrop-filter: blur(12px); border: 1px solid rgba(56, 189, 248, 0.28); }
+    button, input, a { min-height: 44px; touch-action: manipulation; }
+    button, a { overflow-wrap: anywhere; line-height: 1.35; }
+    .chapter-locked { opacity: .52; cursor: not-allowed; filter: saturate(.65); }
+    .chapter-resume { border-color: rgba(52, 211, 153, .85) !important; box-shadow: 0 0 0 2px rgba(52, 211, 153, .18), 0 12px 32px rgba(0, 0, 0, .35); }
   </style>
 </head>
 <body class="flex items-center justify-center p-4">
@@ -19,26 +23,16 @@
       </div>
       <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">Biyo-Arena Görev Merkezi</h1>
       <p class="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
-        Proje ekibi ve test için <strong>Misafir Girişi</strong>ni kullanabilir, araştırma uygulaması için sana verilen <strong>Anonim Öğrenci Kodu ve PIN</strong> ile giriş yapabilirsin.
+        Sana verilen <strong>Anonim Öğrenci Kodu (OGR-XX) ve 4 haneli PIN</strong> ile giriş yapabilirsin.
       </p>
 
       <!-- GİRİŞ ALANI -->
-      <div id="login-box" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-left">
-        <div class="rounded-2xl bg-slate-900/80 border border-slate-700 p-4 flex flex-col justify-between space-y-3">
-          <div>
-            <div class="text-xs font-extrabold text-amber-300 mb-1">🧪 Misafir / Ekip Test Girişi</div>
-            <p class="text-[11px] text-slate-400">Şifre gerektirmez. Test amaçlıdır, araştırma verisi kaydetmez.</p>
-          </div>
-          <button id="btn-guest" type="button" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs transition">
-            Misafir Olarak Gir →
-          </button>
-        </div>
-
+      <div id="login-box" class="grid grid-cols-1 gap-3 pt-2 text-left">
         <div class="rounded-2xl bg-slate-900/80 border border-cyan-500/35 p-4 space-y-2.5">
           <div class="text-xs font-extrabold text-cyan-300">🔐 Deney Grubu Girişi (Kod + PIN)</div>
           <div class="flex gap-2">
-            <input id="inp-code" type="text" placeholder="OGR-01" class="w-1/2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white uppercase focus:border-cyan-400 outline-none" />
-            <input id="inp-pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN" class="w-1/2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-cyan-400 outline-none" />
+            <input id="inp-code" type="text" autocomplete="username" placeholder="OGR-01" class="w-1/2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white uppercase focus:border-cyan-400 outline-none" />
+            <input id="inp-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" placeholder="4 haneli PIN" class="w-1/2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-cyan-400 outline-none" />
           </div>
           <div id="login-err" class="hidden text-[11px] text-rose-300 font-semibold"></div>
           <button id="btn-login" type="button" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs transition">
@@ -56,35 +50,35 @@
 
     <!-- BÖLÜM KARTLARI -->
     <section id="chapters-box" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-      <a href="evrim_arenasi_senaryo1.html" class="glass rounded-2xl p-4 hover:border-cyan-400 transition block space-y-2">
+      <a href="evrim_arenasi_senaryo1.html" data-chapter="0" class="glass rounded-2xl p-4 hover:border-cyan-400 transition block space-y-2">
         <div class="text-[10px] font-extrabold uppercase text-cyan-300">Senaryo 1</div>
         <div class="text-base font-extrabold text-white">🧫 Şifa-7 Laboratuvarı</div>
         <p class="text-xs text-slate-300">Tek hücreli bakterilerde mitoz, UV mutasyonu, doğal seçilim ve biyogüvenlik.</p>
-        <div class="text-xs font-extrabold text-cyan-400 pt-1">Göreve Başla →</div>
+        <div class="chapter-action text-xs font-extrabold text-cyan-400 pt-1">Göreve Başla →</div>
       </a>
-      <a href="biyo_arena_senaryo2_bolum1.html" class="glass rounded-2xl p-4 hover:border-sky-400 transition block space-y-2">
+      <a href="biyo_arena_senaryo2_bolum1.html" data-chapter="1" class="glass rounded-2xl p-4 hover:border-sky-400 transition block space-y-2">
         <div class="text-[10px] font-extrabold uppercase text-sky-300">Senaryo 2 • Bölüm 2.1</div>
         <div class="text-base font-extrabold text-white">🧊 Buz Mucizesi</div>
         <p class="text-xs text-slate-300">Kepler-9 Biyo-Kubbe, Himalaya tavşanları, gen işleyişi ve modifikasyon.</p>
-        <div class="text-xs font-extrabold text-sky-400 pt-1">Bölüm 2.1'i Aç →</div>
+        <div class="chapter-action text-xs font-extrabold text-sky-400 pt-1">Bölüm 2.1'i Aç →</div>
       </a>
-      <a href="biyo_arena_senaryo2_bolum2.html" class="glass rounded-2xl p-4 hover:border-emerald-400 transition block space-y-2">
+      <a href="biyo_arena_senaryo2_bolum2.html" data-chapter="2" class="glass rounded-2xl p-4 hover:border-emerald-400 transition block space-y-2">
         <div class="text-[10px] font-extrabold uppercase text-emerald-300">Senaryo 2 • Bölüm 2.2</div>
         <div class="text-base font-extrabold text-white">🐇 Kalıtımın Şifresi</div>
         <p class="text-xs text-slate-300">Embriyo/zigot mutasyonu, Mayoz, Doğal Seçilim, Varyasyon ve Yapay Seçilim.</p>
-        <div class="text-xs font-extrabold text-emerald-400 pt-1">Bölüm 2.2'yi Aç →</div>
+        <div class="chapter-action text-xs font-extrabold text-emerald-400 pt-1">Bölüm 2.2'yi Aç →</div>
       </a>
-      <a href="biyo_arena_senaryo2_bolum3.html" class="glass rounded-2xl p-4 hover:border-violet-400 transition block space-y-2">
+      <a href="biyo_arena_senaryo2_bolum3.html" data-chapter="3" class="glass rounded-2xl p-4 hover:border-violet-400 transition block space-y-2">
         <div class="text-[10px] font-extrabold uppercase text-violet-300">Senaryo 2 • Bölüm 2.3</div>
         <div class="text-base font-extrabold text-white">🧬 Gizli Genin Sırrı</div>
         <p class="text-xs text-slate-300">Çekinik aleller, genotip/fenotip, Punnett çaprazlamaları ve DNA onarımı.</p>
-        <div class="text-xs font-extrabold text-violet-400 pt-1">Bölüm 2.3'ü Aç →</div>
+        <div class="chapter-action text-xs font-extrabold text-violet-400 pt-1">Bölüm 2.3'ü Aç →</div>
       </a>
-      <a href="biyo_arena_senaryo3.html" class="glass rounded-2xl p-4 hover:border-amber-400 transition block space-y-2">
+      <a href="biyo_arena_senaryo3.html" data-chapter="4" class="glass rounded-2xl p-4 hover:border-amber-400 transition block space-y-2">
         <div class="text-[10px] font-extrabold uppercase text-amber-300">Senaryo 3 • Büyük Final</div>
         <div class="text-base font-extrabold text-white">🧬 Biyoteknoloji Merkezi</div>
         <p class="text-xs text-slate-300">Gen aktarımı, klonlama ve biyoteknoloji riskleriyle Kepler-9 final görevi.</p>
-        <div class="text-xs font-extrabold text-amber-400 pt-1">Büyük Finali Aç →</div>
+        <div class="chapter-action text-xs font-extrabold text-amber-400 pt-1">Büyük Finali Aç →</div>
       </a>
     </section>
   </main>
@@ -101,34 +95,72 @@
       document.getElementById("session-bar").classList.remove("hidden");
       document.getElementById("chapters-box").classList.remove("hidden");
       document.getElementById("session-label").textContent = label;
+      const code = sessionStorage.getItem("biyo_code") || "";
+      const key = `biyo_ilerleme_${code}`;
+      let progress = { unlocked: 0, current: 0, completed: [], started: false };
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || "null");
+        if (saved && Number.isInteger(saved.unlocked)) progress.unlocked = Math.max(0, Math.min(4, saved.unlocked));
+        if (saved && Number.isInteger(saved.current)) progress.current = Math.max(0, Math.min(progress.unlocked, saved.current));
+        if (saved && Array.isArray(saved.completed)) progress.completed = saved.completed;
+        if (saved && typeof saved.started === "boolean") progress.started = saved.started;
+        if (!saved) localStorage.setItem(key, JSON.stringify(progress));
+      } catch (e) {}
+      document.querySelectorAll("[data-chapter]").forEach(card => {
+        const index = Number(card.dataset.chapter);
+        const action = card.querySelector(".chapter-action");
+        const unlocked = index <= progress.unlocked;
+        card.classList.toggle("chapter-locked", !unlocked);
+        const isResume = unlocked && index === progress.current && progress.started;
+        card.classList.toggle("chapter-resume", isResume);
+        card.setAttribute("aria-disabled", String(!unlocked));
+        card.tabIndex = unlocked ? 0 : -1;
+        if (action) {
+          action.textContent = !unlocked ? "🔒 Önceki bölümü tamamla" : isResume ? "Kaldığın Yerden Devam Et →" : progress.completed.includes(index) ? "Yeniden Oyna →" : "Göreve Başla →";
+          action.classList.toggle("text-emerald-300", isResume);
+        }
+      });
     }
-    document.getElementById("btn-guest").addEventListener("click", () => {
-      try { localStorage.setItem("biyo_mode", "guest"); localStorage.removeItem("biyo_code"); } catch (e) {}
-      showChapters("🧪 Misafir / Test Modu Aktif (Veri kaydedilmez)");
-    });
+    document.querySelectorAll("[data-chapter]").forEach(card => card.addEventListener("click", event => {
+      if (card.getAttribute("aria-disabled") === "true") event.preventDefault();
+    }));
     document.getElementById("btn-login").addEventListener("click", () => {
       const code = document.getElementById("inp-code").value.trim().toUpperCase();
       const pin = document.getElementById("inp-pin").value.trim();
       const err = document.getElementById("login-err");
-      if (!PIN_HASHES[code] || PIN_HASHES[code] !== fnv1a(code + ":" + pin)) {
+      if (!/^OGR-(?:0[1-9]|[12]\d|30)$/.test(code) || !/^\d{4}$/.test(pin) || !PIN_HASHES[code] || PIN_HASHES[code] !== fnv1a(code + ":" + pin)) {
         err.textContent = "Kod veya 4 haneli PIN hatalı! (Örn: OGR-01)";
         err.classList.remove("hidden");
         return;
       }
       err.classList.add("hidden");
-      try { localStorage.setItem("biyo_mode", "research"); localStorage.setItem("biyo_code", code); } catch (e) {}
+      try {
+        sessionStorage.setItem("biyo_mode", "research");
+        sessionStorage.setItem("biyo_code", code);
+      } catch (e) {
+        err.textContent = "Bu tarayıcıda oturum açılamadı. Lütfen oturum depolama iznini etkinleştir.";
+        err.classList.remove("hidden");
+        return;
+      }
       showChapters("🔐 Deney Grubu Oturumu: " + code);
     });
     document.getElementById("btn-logout").addEventListener("click", () => {
-      try { localStorage.removeItem("biyo_mode"); localStorage.removeItem("biyo_code"); } catch (e) {}
+      try {
+        sessionStorage.removeItem("biyo_mode");
+        sessionStorage.removeItem("biyo_code");
+        localStorage.removeItem("biyo_mode");
+        localStorage.removeItem("biyo_code");
+      } catch (e) {}
       document.getElementById("login-box").classList.remove("hidden");
       document.getElementById("session-bar").classList.add("hidden");
       document.getElementById("chapters-box").classList.add("hidden");
     });
     try {
-      const m = localStorage.getItem("biyo_mode"), c = localStorage.getItem("biyo_code");
-      if (m === "research" && c) showChapters("🔐 Deney Grubu Oturumu: " + c);
-      else if (m === "guest") showChapters("🧪 Misafir / Test Modu Aktif (Veri kaydedilmez)");
+      const m = sessionStorage.getItem("biyo_mode"), c = sessionStorage.getItem("biyo_code");
+      localStorage.removeItem("biyo_mode");
+      localStorage.removeItem("biyo_code");
+      if (m === "research" && PIN_HASHES[c] && /^OGR-(?:0[1-9]|[12]\d|30)$/.test(c)) showChapters("🔐 Deney Grubu Oturumu: " + c);
+      else { sessionStorage.removeItem("biyo_mode"); sessionStorage.removeItem("biyo_code"); }
     } catch (e) {}
   </script>
 </body>
