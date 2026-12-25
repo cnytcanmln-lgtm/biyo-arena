@@ -12,7 +12,7 @@
   const chapterIndex = chapters.indexOf(page);
   if (chapterIndex < 0) return;
 
-  const codePattern = /^OGR-(?:0[1-9]|[12]\d|30)$/;
+  const codePattern = /^OGR-(?:0[1-9]|[1-4]\d|50)$/;
   const code = (() => {
     try { return (sessionStorage.getItem("biyo_code") || "").toUpperCase(); }
     catch (e) { return ""; }

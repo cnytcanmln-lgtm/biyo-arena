@@ -1,6 +1,6 @@
 // Biyo-Arena Anonim Süre ve Bölüm Takip Modülü
-// Saha uygulamasına başlarken Google Apps Script Web App URL'sini aşağıya yapıştırın:
-window.BIYO_LOG_URL = "";
+// Canlı Google Apps Script Web App uç noktası:
+window.BIYO_LOG_URL = "https://script.google.com/macros/s/AKfycbwvp6gm1x_p4WXDzhZhNT13NyuC1a_r3i_b2xnqKSpWulsSLPvf8lTTJHLpKhFdjjqKYA/exec";
 
 (function () {
   function getSession() {
@@ -13,7 +13,7 @@ window.BIYO_LOG_URL = "";
 
   const sess = getSession();
   const logUrl = typeof window.BIYO_LOG_URL === "string" ? window.BIYO_LOG_URL.trim() : "";
-  if (sess.mode !== "research" || !/^OGR-(?:0[1-9]|[12]\d|30)$/.test(sess.code) || !logUrl) return;
+  if (sess.mode !== "research" || !/^OGR-(?:0[1-9]|[1-4]\d|50)$/.test(sess.code) || !logUrl) return;
 
   const page = location.pathname.split("/").pop() || "index.html";
   const startMs = Date.now();
