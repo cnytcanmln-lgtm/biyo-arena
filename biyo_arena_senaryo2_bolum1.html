@@ -131,6 +131,27 @@
         align-items: flex-end;
       }
       #dialogue-dock > div { max-height: inherit; overflow-y: auto; overscroll-behavior: contain; }
+      #dna-modal {
+        align-items: flex-start;
+        overflow-y: auto;
+        padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+        z-index: 50;
+      }
+      #dna-modal > div {
+        max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        margin: 0;
+      }
+      #dna-modal-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.88), rgba(15, 23, 42, 0.99) 24%);
+        border-top: 1px solid rgba(56, 189, 248, 0.3);
+      }
+      #btn-close-dna, #btn-dna-continue { min-height: 48px; touch-action: manipulation; }
       #dialogue-dock #next-wrap {
         position: sticky;
         bottom: 0;
@@ -278,7 +299,6 @@
             <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">🔬 DERİ HÜCRESİ • GEN İŞLEYİŞİ MODELİ</div>
             <h2 class="text-lg sm:text-xl font-extrabold text-white">Aynı DNA, Sıcaklığa Duyarlı Pigment Enzimi</h2>
           </div>
-          <button id="btn-close-dna" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Kapat ✕</button>
         </div>
 
         <div class="bg-slate-900/80 rounded-2xl p-3.5 border border-slate-700/80 mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -343,13 +363,16 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="dna-modal-actions" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-4">
           <div id="dna-toggle-hint" class="text-xs text-amber-300 font-semibold">
             👉 Devam etmek için pigment enziminin hem <strong>25 °C</strong> hem <strong>5 °C</strong> tepkisini karşılaştır!
           </div>
-          <button id="btn-dna-continue" type="button" disabled class="px-4 py-2 rounded-xl bg-slate-700 text-slate-400 font-extrabold text-xs transition cursor-not-allowed">
-            İncelemeyi Tamamla →
-          </button>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button id="btn-close-dna" type="button" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 font-extrabold text-xs">Kapat ✕</button>
+            <button id="btn-dna-continue" type="button" disabled class="px-4 py-2 rounded-xl bg-slate-700 text-slate-400 font-extrabold text-xs transition cursor-not-allowed">
+              İncelemeyi Tamamla →
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1576,6 +1599,30 @@
     // 6. DNA & GEN İŞLEYİŞİ MİKRO-SİMÜLASYONU (Pigment Enzimi + Dr. Elif)
     // =========================================================================
     const dnaModal = document.getElementById("dna-modal");
+    let dnaScanFinished = false;
+
+    function finishDnaInspection() {
+      if (dnaScanFinished) return;
+      if (!state.dnaCheckedWarm || !state.dnaCheckedCold) {
+        const missing = [];
+        if (!state.dnaCheckedWarm) missing.push("25 °C sıcak");
+        if (!state.dnaCheckedCold) missing.push("5 °C soğuk");
+        document.getElementById("dna-toggle-hint").textContent = `Önce ${missing.join(" ve ")} tepkisini karşılaştır; sonra incelemeyi tamamlayabilirsin.`;
+        document.getElementById(state.dnaCheckedWarm ? "dna-mode-cold" : "dna-mode-warm").focus();
+        return;
+      }
+
+      dnaScanFinished = true;
+      sfxSuccess();
+      stopSpeech();
+      dnaModal.classList.add("hidden");
+      document.getElementById("btn-open-dna").classList.add("hidden");
+      // Çiftleştirme testi için buzla siyahlaşmış yetişkin çifti sahneye hazırlayalım
+      adultRabbits.forEach(r => setRabbitFur(r, "black"));
+      updatePopCounters();
+      updateChecklist("dna_scan", { done: true, unlockNext: "breed_fail" });
+      scene4_quiz1_variables();
+    }
 
     function setDnaMode(mode) {
       sfxClick();
@@ -1641,21 +1688,13 @@
     });
     document.getElementById("btn-close-dna").addEventListener("click", () => {
       sfxClick();
-      stopSpeech();
-      dnaModal.classList.add("hidden");
+      finishDnaInspection();
     });
     document.getElementById("dna-mode-warm").addEventListener("click", () => setDnaMode("warm"));
     document.getElementById("dna-mode-cold").addEventListener("click", () => setDnaMode("cold"));
 
     document.getElementById("btn-dna-continue").addEventListener("click", () => {
-      sfxSuccess();
-      dnaModal.classList.add("hidden");
-      document.getElementById("btn-open-dna").classList.remove("btn-pulse");
-      // Çiftleştirme testi için buzla siyahlaşmış yetişkin çifti sahneye hazırlayalım
-      adultRabbits.forEach(r => setRabbitFur(r, "black"));
-      updatePopCounters();
-      updateChecklist("dna_scan", { done: true, unlockNext: "breed_fail" });
-      scene4_quiz1_variables();
+      finishDnaInspection();
     });
 
     // =========================================================================
@@ -1902,6 +1941,7 @@
       setDomeTemp(25, "Normal", "warm");
       state.dnaCheckedWarm = false;
       state.dnaCheckedCold = false;
+      dnaScanFinished = false;
       state.playerPrediction = "—";
       state.quizAttempts = {};
       state.firstTryCorrect = 0;
@@ -1921,6 +1961,7 @@
       document.getElementById("lab-status-text").textContent = "Adım 1: Önce Himalaya tavşanlarının sırtındaki beyaz tüyleri kazıyalım.";
       document.getElementById("btn-dna-continue").disabled = true;
       document.getElementById("btn-dna-continue").className = "px-4 py-2 rounded-xl bg-slate-700 text-slate-400 font-extrabold text-xs transition cursor-not-allowed";
+      document.getElementById("dna-toggle-hint").innerHTML = "👉 Devam etmek için pigment enziminin hem <strong>25 °C</strong> hem <strong>5 °C</strong> tepkisini karşılaştır!";
       startStory();
     }
 
