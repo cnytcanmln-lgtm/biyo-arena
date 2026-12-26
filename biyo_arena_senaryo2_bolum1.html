@@ -119,6 +119,27 @@
       #lab-toolbar { max-height: 27dvh; overflow-y: auto; }
       #dna-modal > div, #intro-overlay > div, #summary-modal > div { max-height: calc(100dvh - 12px); overflow-y: auto; }
     }
+    @media (max-width: 640px), (max-height: 520px) {
+      #dialogue-dock {
+        position: fixed;
+        left: max(8px, env(safe-area-inset-left));
+        right: max(8px, env(safe-area-inset-right));
+        bottom: max(8px, env(safe-area-inset-bottom));
+        max-height: min(52dvh, calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+        overflow: visible;
+        z-index: 35;
+        align-items: flex-end;
+      }
+      #dialogue-dock > div { max-height: inherit; overflow-y: auto; overscroll-behavior: contain; }
+      #dialogue-dock #next-wrap {
+        position: sticky;
+        bottom: 0;
+        z-index: 3;
+        padding-top: 8px;
+        background: linear-gradient(180deg, rgba(9, 18, 34, 0), rgba(9, 18, 34, 0.98) 24%);
+      }
+      #dialogue-dock #btn-next { min-height: 48px; }
+    }
   </style>
 </head>
 <body>
@@ -496,6 +517,7 @@
     let lastSpoken = { text: "", speaker: "narrator" };
     let cachedVoices = [];
     let speakTimer = null;
+    let completionTimer = null;
     let currentUtter = null;
     let speechGeneration = 0;
 
@@ -548,6 +570,7 @@
     function stopSpeech() {
       speechGeneration++;
       if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+      if (completionTimer) { clearTimeout(completionTimer); completionTimer = null; }
       try { if ("speechSynthesis" in window) stopStudioAudio(); window.speechSynthesis.cancel(); } catch (e) {}
       document.querySelectorAll("audio").forEach(audio => {
         try { audio.pause(); audio.currentTime = 0; } catch (e) {}
@@ -582,6 +605,15 @@
     }
     function speakLine(htmlText, speaker = "narrator", choices = null, onComplete = null) {
       const generation = ++speechGeneration;
+      if (completionTimer) { clearTimeout(completionTimer); completionTimer = null; }
+      let completed = false;
+      const complete = () => {
+        if (completed || generation !== speechGeneration) return;
+        completed = true;
+        if (completionTimer) { clearTimeout(completionTimer); completionTimer = null; }
+        setSpeakBtnState("idle");
+        if (onComplete) onComplete();
+      };
       let fullText = cleanForSpeech(htmlText);
       if (choices && choices.length) {
         const opts = choices.map(c => `${c.badge ? c.badge + " seçeneği: " : ""}${cleanForSpeech(c.label)}`).join(". ");
@@ -589,8 +621,16 @@
       }
       lastSpoken = { text: fullText, speaker };
       stopStudioAudio();
+      if (onComplete) {
+        completionTimer = setTimeout(() => {
+          if (generation !== speechGeneration) return;
+          if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+          try { stopStudioAudio(); window.speechSynthesis.cancel(); } catch (e) {}
+          complete();
+        }, 7500);
+      }
       if (isMuted || !fullText) {
-        if (onComplete) onComplete();
+        complete();
         return;
       }
       if (speakTimer) clearTimeout(speakTimer);
@@ -602,7 +642,7 @@
       const runTTS = () => {
         if (fellBack || generation !== speechGeneration) return;
         fellBack = true;
-        if (!("speechSynthesis" in window)) { if (onComplete) onComplete(); return; }
+        if (!("speechSynthesis" in window)) { complete(); return; }
         try { stopStudioAudio(); window.speechSynthesis.cancel(); window.speechSynthesis.resume(); } catch (e) {}
       speakTimer = setTimeout(() => {
         if (generation !== speechGeneration) return;
@@ -617,25 +657,22 @@
           utter.onstart = () => setSpeakBtnState("speaking");
           utter.onend = () => {
             if (generation !== speechGeneration) return;
-            setSpeakBtnState("idle");
-            if (onComplete) onComplete();
+            complete();
           };
           utter.onerror = () => {
             if (generation !== speechGeneration) return;
-            setSpeakBtnState("idle");
-            if (onComplete) onComplete();
+            complete();
           };
           currentUtter = utter;
           window.speechSynthesis.speak(utter);
         } catch (e) {
           if (generation !== speechGeneration) return;
-          setSpeakBtnState("idle");
-          if (onComplete) onComplete();
+          complete();
         }
       }, 85);
       };
       audio.onplay = () => { if (generation === speechGeneration) setSpeakBtnState("speaking"); };
-      audio.onended = () => { if (generation !== speechGeneration) return; activeStudioAudio = null; setSpeakBtnState("idle"); if (onComplete) onComplete(); };
+      audio.onended = () => { if (generation !== speechGeneration) return; activeStudioAudio = null; complete(); };
       audio.onerror = () => runTTS();
       try { const pr = audio.play(); if (pr && pr.catch) pr.catch(() => runTTS()); }
       catch (e) { runTTS(); }

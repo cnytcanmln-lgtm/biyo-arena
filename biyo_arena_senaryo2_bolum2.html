@@ -129,6 +129,27 @@
       #dialogue-dock { max-height: 29dvh; overflow-y: auto; }
       #rad-modal > div, #meiosis-modal > div, #gestation-modal > div, #summary-modal > div { max-height: calc(100dvh - 12px); overflow-y: auto; }
     }
+    @media (max-width: 640px), (max-height: 520px) {
+      #dialogue-dock {
+        position: fixed;
+        left: max(8px, env(safe-area-inset-left));
+        right: max(8px, env(safe-area-inset-right));
+        bottom: max(8px, env(safe-area-inset-bottom));
+        max-height: min(52dvh, calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+        overflow: visible;
+        z-index: 35;
+        align-items: flex-end;
+      }
+      #dialogue-dock > div { max-height: inherit; overflow-y: auto; overscroll-behavior: contain; }
+      #dialogue-dock #next-wrap {
+        position: sticky;
+        bottom: 0;
+        z-index: 3;
+        padding-top: 8px;
+        background: linear-gradient(180deg, rgba(9, 18, 34, 0), rgba(9, 18, 34, 0.98) 24%);
+      }
+      #dialogue-dock #btn-next { min-height: 48px; }
+    }
     @media (prefers-reduced-motion: reduce) {
       #rad-tubes [id^="tube-card-"], #rad-tubes [id^="tube-card-"]::after,
       .crossing-active .homolog-group, .crossing-active .chiasma,
@@ -581,7 +602,7 @@
     function sfxError() { playTone(260, 0.16, "sawtooth", 0.05); playTone(210, 0.22, "sawtooth", 0.05, 0.12); }
     function sfxIsolate() { playTone(660, 0.09, "sine", 0.07); playTone(880, 0.12, "triangle", 0.07, 0.08); }
 
-    let lastSpoken = { text: "", speaker: "narrator" }, cachedVoices = [], speakTimer = null, currentUtter = null, speechGeneration = 0;
+    let lastSpoken = { text: "", speaker: "narrator" }, cachedVoices = [], speakTimer = null, completionTimer = null, currentUtter = null, speechGeneration = 0;
     const VOICE_PROFILES = {
       narrator: { pitch: 1.0, rate: 1.02, gender: "any" },
       elif:     { pitch: 1.16, rate: 1.02, gender: "female" },
@@ -620,6 +641,7 @@
       speechGeneration++;
       if (activeStudioAudio) { try { activeStudioAudio.pause(); activeStudioAudio.currentTime = 0; } catch (e) {} activeStudioAudio = null; }
       if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+      if (completionTimer) { clearTimeout(completionTimer); completionTimer = null; }
       try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
       currentUtter = null;
       setSpeakBtnState("idle");
@@ -642,9 +664,19 @@
       const finish = () => {
         if (completed || generation !== speechGeneration) return;
         completed = true;
+        if (completionTimer) { clearTimeout(completionTimer); completionTimer = null; }
         setSpeakBtnState("idle");
         if (onComplete) onComplete();
       };
+      if (onComplete) {
+        completionTimer = setTimeout(() => {
+          if (generation !== speechGeneration) return;
+          if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+          if (activeStudioAudio) { try { activeStudioAudio.pause(); activeStudioAudio.currentTime = 0; } catch (e) {} activeStudioAudio = null; }
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+          finish();
+        }, 7500);
+      }
       if (isMuted || !fullText) { finish(); return; }
       const key = `${speaker}_${hashStr(speaker + "|" + cleanForSpeech(htmlText))}`;
       const audio = new Audio(`assets/sesler_s2/${key}.mp3`);
