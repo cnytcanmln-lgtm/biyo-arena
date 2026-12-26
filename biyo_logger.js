@@ -1,83 +1,115 @@
-// Biyo-Arena Anonim Süre ve Bölüm Takip Modülü
-// Canlı Google Apps Script Web App uç noktası:
-window.BIYO_LOG_URL = "https://script.google.com/macros/s/AKfycbwvp6gm1x_p4WXDzhZhNT13NyuC1a_r3i_b2xnqKSpWulsSLPvf8lTTJHLpKhFdjjqKYA/exec";
-
 (function () {
-  function getSession() {
+  var LOG_URL = window.BIYO_LOG_URL || "https://script.google.com/macros/s/AKfycbwvp6gm1x_p4WXDzhZhNT13NyuC1a_r3i_b2xnqKSpWulsSLPvf8lTTJHLpKhFdjjqKYA/exec";
+  window.BIYO_LOG_URL = LOG_URL;
+
+  var CODE_RE = /^OGR-(?:0[1-9]|[1-4]\d|50)$/;
+  var startTs = Date.now();
+  var activeSec = 0;
+  var lastSentActive = -1;
+
+  function getCode() {
     try {
-      const mode = sessionStorage.getItem("biyo_mode") || "";
-      const code = sessionStorage.getItem("biyo_code") || "";
-      return { mode, code };
-    } catch (e) { return { mode: "", code: "" }; }
-  }
-
-  const sess = getSession();
-  const logUrl = typeof window.BIYO_LOG_URL === "string" ? window.BIYO_LOG_URL.trim() : "";
-  if (sess.mode !== "research" || !/^OGR-(?:0[1-9]|[1-4]\d|50)$/.test(sess.code) || !logUrl) return;
-
-  const page = location.pathname.split("/").pop() || "index.html";
-  const startMs = Date.now();
-  let activeMs = 0;
-  let activeSince = document.visibilityState === "visible" ? performance.now() : null;
-
-  function accrueActiveTime() {
-    if (activeSince !== null) {
-      activeMs += Math.max(0, performance.now() - activeSince);
-      activeSince = null;
+      var c = (sessionStorage.getItem("biyo_code") || "").trim().toUpperCase();
+      return CODE_RE.test(c) ? c : "";
+    } catch (e) {
+      return "";
     }
   }
 
-  function activeSeconds() {
-    const currentActiveMs = activeMs + (activeSince !== null && document.visibilityState === "visible" ? Math.max(0, performance.now() - activeSince) : 0);
-    return Math.floor(currentActiveMs / 1000);
-  }
-
-  function deviceType() {
-    const ua = navigator.userAgent || "";
-    const width = (window.screen && window.screen.width) || window.innerWidth;
-    const isTablet = /ipad|tablet|playbook|silk/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua)) || (navigator.maxTouchPoints > 1 && width >= 600 && width <= 1366);
-    if (isTablet) return "Tablet";
-    if (/iphone|ipod|mobile|android/i.test(ua) || width < 600) return "Telefon";
+  function getDevice() {
+    var ua = navigator.userAgent || "";
+    var w = Math.min(window.screen.width || 0, window.screen.height || 0);
+    if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return "Tablet";
+    if (/Mobi|Android|iPhone|iPod/i.test(ua) || (w > 0 && w < 640)) return "Telefon";
     return "Bilgisayar";
   }
 
-  function screenSize() {
-    const width = (window.screen && window.screen.width) || window.innerWidth;
-    const height = (window.screen && window.screen.height) || window.innerHeight;
-    return `${width}x${height}`;
+  function getScreen() {
+    return (window.screen.width || window.innerWidth || 0) + "x" + (window.screen.height || window.innerHeight || 0);
   }
 
-  function sendLog(eventName) {
-    const sec = Math.round((Date.now() - startMs) / 1000);
-    const payload = JSON.stringify({
-      code: sess.code,
-      page: page,
-      event: eventName,
-      seconds: sec,
-      cihaz_turu: deviceType(),
-      ekran: screenSize(),
-      aktif_sure_sn: activeSeconds(),
-      ts: new Date().toISOString()
-    });
+  function getPage() {
+    var p = (location.pathname || "").split("/").pop();
+    return p || "index.html";
+  }
+
+  function getSavedProgress(code) {
     try {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon(logUrl, new Blob([payload], { type: "application/json" }));
-      } else {
-        fetch(logUrl, { method: "POST", mode: "no-cors", body: payload, keepalive: true });
+      var raw = localStorage.getItem("biyo_ilerleme_" + code);
+      if (!raw) return "";
+      var p = JSON.parse(raw);
+      var comp = Array.isArray(p.completed) ? p.completed.join("-") : "";
+      return "acik:" + (p.unlocked || 0) + ",biten:" + comp;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function buildPayload(eventName, extra) {
+    var code = getCode();
+    if (!code || !LOG_URL) return null;
+    var totalSec = Math.max(0, Math.round((Date.now() - startTs) / 1000));
+    return {
+      code: code,
+      page: getPage(),
+      event: eventName || "olay",
+      seconds: totalSec,
+      aktif_sure_sn: activeSec,
+      cihaz_turu: getDevice(),
+      ekran: getScreen(),
+      detay: extra !== undefined && extra !== null ? String(extra) : "",
+      ts: new Date().toISOString()
+    };
+  }
+
+  function send(eventName, extra, useBeacon) {
+    var payload = buildPayload(eventName, extra);
+    if (!payload) return;
+    var body = JSON.stringify(payload);
+    try {
+      if (useBeacon && navigator.sendBeacon) {
+        var blob = new Blob([body], { type: "text/plain;charset=utf-8" });
+        if (navigator.sendBeacon(LOG_URL, blob)) return;
       }
+      fetch(LOG_URL, {
+        method: "POST",
+        mode: "no-cors",
+        keepalive: true,
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: body
+      }).catch(function () {});
     } catch (e) {}
   }
 
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      if (activeSince === null) activeSince = performance.now();
-    } else accrueActiveTime();
+  setInterval(function () {
+    if (document.visibilityState === "visible" && getCode()) {
+      activeSec += 1;
+    }
+  }, 1000);
+
+  setInterval(function () {
+    if (activeSec > 0 && activeSec !== lastSentActive) {
+      lastSentActive = activeSec;
+      send("aktif_sure_nabiz", "", false);
+    }
+  }, 30000);
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden" && activeSec !== lastSentActive) {
+      lastSentActive = activeSec;
+      send("oturum_gizlendi", "", true);
+    }
   });
 
-  sendLog("start");
-  setInterval(() => sendLog("aktif_sure_nabiz"), 30000);
-  window.addEventListener("pagehide", () => {
-    accrueActiveTime();
-    sendLog("exit");
+  window.addEventListener("pagehide", function () {
+    send("oturum_kapanis", "", true);
   });
+
+  var initCode = getCode();
+  if (initCode) {
+    send("sayfa_acildi", getSavedProgress(initCode), false);
+  }
+
+  window.biyoLog = function (eventName, extra) { send(eventName, extra, false); };
+  window.BiyoLogger = { log: window.biyoLog, send: send };
 })();
