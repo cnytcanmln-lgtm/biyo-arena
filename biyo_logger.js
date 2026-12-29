@@ -7,6 +7,15 @@
   var activeSec = 0;
   var lastSentActive = -1;
 
+  function isTestCode() {
+    try {
+      var c = (sessionStorage.getItem("biyo_code") || "").trim().toUpperCase();
+      return /^TEST-/.test(c);
+    } catch (e) {
+      return false;
+    }
+  }
+
   function getCode() {
     try {
       var c = (sessionStorage.getItem("biyo_code") || "").trim().toUpperCase();
@@ -77,6 +86,7 @@
   }
 
   function send(eventName, extra, useBeacon) {
+    if (isTestCode()) return;
     var payload = buildPayload(eventName, extra);
     if (!payload) return;
     var body = JSON.stringify(payload);

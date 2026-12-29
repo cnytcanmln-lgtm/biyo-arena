@@ -24,12 +24,13 @@
     try { return (sessionStorage.getItem("biyo_code") || "").toUpperCase(); }
     catch (e) { return ""; }
   })();
+  const isTestCode = code === "TEST-01";
   const redirectToPortal = () => {
     document.documentElement.style.display = "none";
     location.replace("index.html");
   };
 
-  if (!codePattern.test(code)) {
+  if (!codePattern.test(code) && !isTestCode) {
     redirectToPortal();
     return;
   }
@@ -37,16 +38,16 @@
   const storageKey = `biyo_ilerleme_${code}`;
   let progress;
   try {
-    if (sessionStorage.getItem("biyo_mode") !== "research") {
+    if (sessionStorage.getItem("biyo_mode") !== (isTestCode ? "test" : "research")) {
       redirectToPortal();
       return;
     }
-    if (!/^\d{3,4}$/.test(localStorage.getItem("biyo_okul_no_" + code) || "")) {
+    if (!isTestCode && !/^\d{3,4}$/.test(localStorage.getItem("biyo_okul_no_" + code) || "")) {
       redirectToPortal();
       return;
     }
-    const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
-    const unlocked = Number.isInteger(saved && saved.unlocked) ? Math.max(0, Math.min(chapters.length - 1, saved.unlocked)) : 0;
+    const saved = isTestCode ? null : JSON.parse(localStorage.getItem(storageKey) || "null");
+    const unlocked = isTestCode ? chapters.length - 1 : Number.isInteger(saved && saved.unlocked) ? Math.max(0, Math.min(chapters.length - 1, saved.unlocked)) : 0;
     const completed = Array.isArray(saved && saved.completed)
       ? [...new Set(saved.completed.filter(index => Number.isInteger(index) && index >= 0 && index < chapters.length))]
       : [];
@@ -54,19 +55,20 @@
       ? saved.badges.filter(id => badges.some(badge => badge.id === id))
       : completed.map(index => badges[index].id);
     progress = { unlocked, current: 0, completed, badges: [...new Set(storedBadges)], started: Boolean(saved && saved.started) };
-    if (chapterIndex > unlocked) {
+    if (!isTestCode && chapterIndex > unlocked) {
       redirectToPortal();
       return;
     }
     progress.current = chapterIndex;
     progress.started = true;
-    localStorage.setItem(storageKey, JSON.stringify(progress));
+    if (!isTestCode) localStorage.setItem(storageKey, JSON.stringify(progress));
   } catch (e) {
     redirectToPortal();
     return;
   }
 
   function save() {
+    if (isTestCode) return;
     try { localStorage.setItem(storageKey, JSON.stringify(progress)); } catch (e) {}
   }
 
@@ -83,7 +85,7 @@
       progress.current = nextIndex;
       progress.started = chapterIndex < chapters.length - 1;
       save();
-      if (firstCompletion && typeof window.biyoLog === "function") {
+      if (!isTestCode && firstCompletion && typeof window.biyoLog === "function") {
         window.biyoLog("bolum_tamamlandi", "rozet:" + badge.name);
       }
     }

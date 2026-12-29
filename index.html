@@ -106,6 +106,7 @@
 
   <script>
     const PIN_HASHES = {"OGR-01": "0ebc8aae", "OGR-02": "c142134b", "OGR-03": "5869a192", "OGR-04": "aacc03a3", "OGR-05": "3511432a", "OGR-06": "cdbf1d05", "OGR-07": "cf02eb79", "OGR-08": "0c5eac89", "OGR-09": "60e10b5b", "OGR-10": "63aa58b2", "OGR-11": "7ade334b", "OGR-12": "a3a6ec0f", "OGR-13": "542ea7ae", "OGR-14": "10b749e1", "OGR-15": "d2f32285", "OGR-16": "84b7f9f4", "OGR-17": "6d382cfa", "OGR-18": "47b45267", "OGR-19": "fee40e3d", "OGR-20": "6369f1d6", "OGR-21": "605bbe3b", "OGR-22": "4db8d60c", "OGR-23": "9c2e8c1b", "OGR-24": "1bc81e05", "OGR-25": "d360d92a", "OGR-26": "0da16dbb", "OGR-27": "82ed9f86", "OGR-28": "d736f5ba", "OGR-29": "d5c4c759", "OGR-30": "6ef9473f", "OGR-31": "fa54b130", "OGR-32": "f296ba92", "OGR-33": "a5fe806b", "OGR-34": "ca570dbc", "OGR-35": "218bd444", "OGR-36": "f9df806a", "OGR-37": "1f3bca78", "OGR-38": "47d80fa8", "OGR-39": "161b1c2d", "OGR-40": "e1154288", "OGR-41": "b4b1ff95", "OGR-42": "5ea9b84d", "OGR-43": "d937ede7", "OGR-44": "f79cb935", "OGR-45": "7a333055", "OGR-46": "067553dc", "OGR-47": "4c6e452e", "OGR-48": "56944982", "OGR-49": "345f6357", "OGR-50": "e6d0b87f"};
+    PIN_HASHES["TEST-01"] = "d8ed6d95";
     const BADGES = ["Mikro-Evrim Kâşifi", "Kepler-9 Genetikçisi", "Mutasyon Dedektifi", "DNA Şifre Çözücü", "Biyoteknoloji Baş Araştırmacısı"];
     const LEADERBOARD_URL = "https://script.google.com/macros/s/AKfycbwvp6gm1x_p4WXDzhZhNT13NyuC1a_r3i_b2xnqKSpWulsSLPvf8lTTJHLpKhFdjjqKYA/exec?liderlik=1";
     let leaderboardRequestId = 0;
@@ -119,18 +120,21 @@
       document.getElementById("session-bar").classList.remove("hidden");
       document.getElementById("chapters-box").classList.remove("hidden");
       document.getElementById("dashboard").classList.remove("hidden");
-      document.getElementById("session-label").textContent = label;
       const code = sessionStorage.getItem("biyo_code") || "";
+      const testMode = code === "TEST-01";
+      document.getElementById("session-label").textContent = testMode ? "🧪 Deneme Modu (Kayıt Tutulmaz) • TEST-01" : label;
       const key = `biyo_ilerleme_${code}`;
-      let progress = { unlocked: 0, current: 0, completed: [], started: false };
-      try {
-        const saved = JSON.parse(localStorage.getItem(key) || "null");
-        if (saved && Number.isInteger(saved.unlocked)) progress.unlocked = Math.max(0, Math.min(4, saved.unlocked));
-        if (saved && Number.isInteger(saved.current)) progress.current = Math.max(0, Math.min(progress.unlocked, saved.current));
-        if (saved && Array.isArray(saved.completed)) progress.completed = saved.completed;
-        if (saved && typeof saved.started === "boolean") progress.started = saved.started;
-        if (!saved) localStorage.setItem(key, JSON.stringify(progress));
-      } catch (e) {}
+      let progress = { unlocked: testMode ? 4 : 0, current: 0, completed: [], started: false };
+      if (!testMode) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(key) || "null");
+          if (saved && Number.isInteger(saved.unlocked)) progress.unlocked = Math.max(0, Math.min(4, saved.unlocked));
+          if (saved && Number.isInteger(saved.current)) progress.current = Math.max(0, Math.min(progress.unlocked, saved.current));
+          if (saved && Array.isArray(saved.completed)) progress.completed = saved.completed;
+          if (saved && typeof saved.started === "boolean") progress.started = saved.started;
+          if (!saved) localStorage.setItem(key, JSON.stringify(progress));
+        } catch (e) {}
+      }
       renderBadges(progress);
       loadLeaderboard(code);
       document.querySelectorAll("[data-chapter]").forEach(card => {
@@ -209,15 +213,15 @@
       const pin = document.getElementById("inp-pin").value.trim();
       const schoolNo = document.getElementById("inp-school-no").value.trim();
       const err = document.getElementById("login-err");
-      if (!/^OGR-(?:0[1-9]|[1-4]\d|50)$/.test(code) || !/^\d{4}$/.test(pin) || !/^\d{3,4}$/.test(schoolNo) || !PIN_HASHES[code] || PIN_HASHES[code] !== fnv1a(code + ":" + pin)) {
+      if (!(/^OGR-(?:0[1-9]|[1-4]\d|50)$/.test(code) || code === "TEST-01") || !/^\d{4}$/.test(pin) || !/^\d{3,4}$/.test(schoolNo) || !PIN_HASHES[code] || PIN_HASHES[code] !== fnv1a(code + ":" + pin)) {
         err.textContent = "Kod, 4 haneli PIN veya 3–4 rakamlı okul numarası hatalı.";
         err.classList.remove("hidden");
         return;
       }
       err.classList.add("hidden");
       try {
-        localStorage.setItem("biyo_okul_no_" + code, schoolNo);
-        sessionStorage.setItem("biyo_mode", "research");
+        if (code !== "TEST-01") localStorage.setItem("biyo_okul_no_" + code, schoolNo);
+        sessionStorage.setItem("biyo_mode", code === "TEST-01" ? "test" : "research");
         sessionStorage.setItem("biyo_code", code);
       } catch (e) {
         err.textContent = "Bu tarayıcıda oturum açılamadı. Lütfen oturum depolama iznini etkinleştir.";
@@ -243,8 +247,9 @@
       const m = sessionStorage.getItem("biyo_mode"), c = sessionStorage.getItem("biyo_code");
       localStorage.removeItem("biyo_mode");
       localStorage.removeItem("biyo_code");
-      const schoolNo = c ? localStorage.getItem("biyo_okul_no_" + c) || "" : "";
-      if (m === "research" && PIN_HASHES[c] && /^OGR-(?:0[1-9]|[1-4]\d|50)$/.test(c) && /^\d{3,4}$/.test(schoolNo)) showChapters("🔐 Deney Grubu Oturumu: " + c);
+      const schoolNo = c && c !== "TEST-01" ? localStorage.getItem("biyo_okul_no_" + c) || "" : "";
+      if (m === "test" && c === "TEST-01" && PIN_HASHES[c]) showChapters("🧪 Deneme Modu (Kayıt Tutulmaz) • " + c);
+      else if (m === "research" && PIN_HASHES[c] && /^OGR-(?:0[1-9]|[1-4]\d|50)$/.test(c) && /^\d{3,4}$/.test(schoolNo)) showChapters("🔐 Deney Grubu Oturumu: " + c);
       else { sessionStorage.removeItem("biyo_mode"); sessionStorage.removeItem("biyo_code"); }
     } catch (e) {}
   </script>
