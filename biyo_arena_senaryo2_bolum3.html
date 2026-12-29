@@ -233,6 +233,25 @@
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, .1, 100);
     camera.position.set(0, 2.75, 8.6); camera.lookAt(0, .05, 0);
+    const cameraBasePosition = camera.position.clone();
+    const cameraBaseTarget = new THREE.Vector3(0, .05, 0);
+    const parallaxTarget = new THREE.Vector2(), parallaxCurrent = new THREE.Vector2();
+    function parallaxInputBlocked(event) {
+      const target = event && event.target instanceof Element ? event.target : null;
+      if (target && target.closest("button, a, input, select, textarea, [role='dialog']")) return true;
+      return Array.from(document.querySelectorAll('[id^="modal-"], [id$="-modal"], #intro-overlay, #intro-gate, #lab-intro, #certificate-overlay'))
+        .some(element => {
+          const style = window.getComputedStyle(element);
+          return !element.classList.contains("hidden") && style.display !== "none" && style.visibility !== "hidden";
+        });
+    }
+    document.addEventListener("pointermove", event => {
+      if (parallaxInputBlocked(event)) { parallaxTarget.copy(parallaxCurrent); return; }
+      parallaxTarget.set(
+        Math.max(-1, Math.min(1, (event.clientX / window.innerWidth) * 2 - 1)) * 0.25,
+        Math.max(-1, Math.min(1, (event.clientY / window.innerHeight) * 2 - 1)) * -0.25
+      );
+    }, { passive: true });
     scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.05));
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.05); keyLight.position.set(4, 8, 5); scene.add(keyLight);
     const rimLight = new THREE.PointLight(0x38bdf8, .75, 20); rimLight.position.set(-4, 3, -2); scene.add(rimLight);
@@ -298,6 +317,11 @@
     let animTime = 0;
     function animate() {
       requestAnimationFrame(animate); animTime += .025;
+      if (parallaxInputBlocked(null)) parallaxTarget.copy(parallaxCurrent);
+      parallaxCurrent.x += (parallaxTarget.x - parallaxCurrent.x) * 0.05;
+      parallaxCurrent.y += (parallaxTarget.y - parallaxCurrent.y) * 0.05;
+      camera.position.set(cameraBasePosition.x + parallaxCurrent.x, cameraBasePosition.y + parallaxCurrent.y, cameraBasePosition.z);
+      camera.lookAt(cameraBaseTarget);
       rabbits.forEach((r, i) => { r.body.position.y = Math.sin(animTime * 2 + r.phase) * .025; r.ears.forEach((e, n) => { e.rotation.z = Math.sin(animTime * 2.5 + n + r.phase) * .08; }); if (r.specialCare) r.root.rotation.y = Math.sin(animTime * .6) * .04; });
       renderer.render(scene, camera);
     }

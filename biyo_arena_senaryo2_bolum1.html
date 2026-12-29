@@ -712,6 +712,25 @@
     const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 2.4, 7.9);
     camera.lookAt(0, 0.15, 0);
+    const cameraBasePosition = camera.position.clone();
+    const cameraBaseTarget = new THREE.Vector3(0, 0.15, 0);
+    const parallaxTarget = new THREE.Vector2(), parallaxCurrent = new THREE.Vector2();
+    function parallaxInputBlocked(event) {
+      const target = event && event.target instanceof Element ? event.target : null;
+      if (target && target.closest("button, a, input, select, textarea, [role='dialog']")) return true;
+      return Array.from(document.querySelectorAll('[id^="modal-"], [id$="-modal"], #intro-overlay, #intro-gate, #lab-intro, #certificate-overlay'))
+        .some(element => {
+          const style = window.getComputedStyle(element);
+          return !element.classList.contains("hidden") && style.display !== "none" && style.visibility !== "hidden";
+        });
+    }
+    document.addEventListener("pointermove", event => {
+      if (parallaxInputBlocked(event)) { parallaxTarget.copy(parallaxCurrent); return; }
+      parallaxTarget.set(
+        Math.max(-1, Math.min(1, (event.clientX / window.innerWidth) * 2 - 1)) * 0.25,
+        Math.max(-1, Math.min(1, (event.clientY / window.innerHeight) * 2 - 1)) * -0.25
+      );
+    }, { passive: true });
 
     scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.98);
@@ -1113,6 +1132,11 @@
     function animate() {
       requestAnimationFrame(animate);
       animTime += 0.025;
+      if (parallaxInputBlocked(null)) parallaxTarget.copy(parallaxCurrent);
+      parallaxCurrent.x += (parallaxTarget.x - parallaxCurrent.x) * 0.05;
+      parallaxCurrent.y += (parallaxTarget.y - parallaxCurrent.y) * 0.05;
+      camera.position.set(cameraBasePosition.x + parallaxCurrent.x, cameraBasePosition.y + parallaxCurrent.y, cameraBasePosition.z);
+      camera.lookAt(cameraBaseTarget);
 
       const allRabbits = [...adultRabbits, ...babyRabbits];
       const isMinusFifteen = document.getElementById("temp-value").textContent.trim() === "-15 °C";

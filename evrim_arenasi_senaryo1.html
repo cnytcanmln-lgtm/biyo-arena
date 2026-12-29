@@ -1425,6 +1425,15 @@
     // =========================================================================
     // 4. THREE.JS 3B GÖRSEL MOTOR (r128)
     // =========================================================================
+    function parallaxInputBlocked(event) {
+      const target = event && event.target instanceof Element ? event.target : null;
+      if (target && target.closest("button, a, input, select, textarea, [role='dialog']")) return true;
+      return Array.from(document.querySelectorAll('[id^="modal-"], [id$="-modal"], #intro-overlay, #intro-gate, #lab-intro, #certificate-overlay'))
+        .some(element => {
+          const style = window.getComputedStyle(element);
+          return !element.classList.contains("hidden") && style.display !== "none" && style.visibility !== "hidden";
+        });
+    }
     class Render {
       constructor(canvas) {
         this.canvas = canvas;
@@ -1434,6 +1443,16 @@
         this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
         this.temelKameraPos = new THREE.Vector3(0, 14.5, 12.2);
         this.temelHedef = new THREE.Vector3(0, 0, 0);
+        this.kameraTemelGuncel = this.temelKameraPos.clone();
+        this.parallaxTarget = new THREE.Vector2();
+        this.parallaxCurrent = new THREE.Vector2();
+        document.addEventListener("pointermove", event => {
+          if (parallaxInputBlocked(event)) { this.parallaxTarget.copy(this.parallaxCurrent); return; }
+          this.parallaxTarget.set(
+            Math.max(-1, Math.min(1, (event.clientX / window.innerWidth) * 2 - 1)) * 0.25,
+            Math.max(-1, Math.min(1, (event.clientY / window.innerHeight) * 2 - 1)) * -0.25
+          );
+        }, { passive: true });
         this.camera.position.copy(this.temelKameraPos);
         this.camera.lookAt(this.temelHedef);
 
@@ -1562,7 +1581,11 @@
       ciz(sim, zaman) {
         const hedefPos = this.odakAktif ? new THREE.Vector3(this.odakKonum.x, 7.2, this.odakKonum.z + 6.4) : this.temelKameraPos;
         const hedefBak = this.odakAktif ? this.odakKonum : this.temelHedef;
-        this.camera.position.lerp(hedefPos, 0.06);
+        if (parallaxInputBlocked(null)) this.parallaxTarget.copy(this.parallaxCurrent);
+        this.kameraTemelGuncel.lerp(hedefPos, 0.06);
+        this.parallaxCurrent.x += (this.parallaxTarget.x - this.parallaxCurrent.x) * 0.05;
+        this.parallaxCurrent.y += (this.parallaxTarget.y - this.parallaxCurrent.y) * 0.05;
+        this.camera.position.set(this.kameraTemelGuncel.x + this.parallaxCurrent.x, this.kameraTemelGuncel.y + this.parallaxCurrent.y, this.kameraTemelGuncel.z);
         this.camera.lookAt(hedefBak);
 
         let zirhN = 0;

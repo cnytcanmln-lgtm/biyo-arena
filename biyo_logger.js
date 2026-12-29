@@ -45,10 +45,24 @@
     }
   }
 
+  function getSchoolNumber(code) {
+    try {
+      var value = localStorage.getItem("biyo_okul_no_" + code) || "";
+      return /^\d{3,4}$/.test(value) ? value : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   function buildPayload(eventName, extra) {
     var code = getCode();
     if (!code || !LOG_URL) return null;
     var totalSec = Math.max(0, Math.round((Date.now() - startTs) / 1000));
+    var detail = extra !== undefined && extra !== null ? String(extra) : "";
+    if (eventName === "sayfa_acildi" || eventName === "bolum_tamamlandi") {
+      var schoolNo = getSchoolNumber(code);
+      if (schoolNo) detail = [detail, "okul_no:" + schoolNo].filter(Boolean).join(" | ");
+    }
     return {
       code: code,
       page: getPage(),
@@ -57,7 +71,7 @@
       aktif_sure_sn: activeSec,
       cihaz_turu: getDevice(),
       ekran: getScreen(),
-      detay: extra !== undefined && extra !== null ? String(extra) : "",
+      detay: detail,
       ts: new Date().toISOString()
     };
   }

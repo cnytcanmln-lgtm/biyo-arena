@@ -8,6 +8,13 @@
     "biyo_arena_senaryo2_bolum3.html",
     "biyo_arena_senaryo3.html"
   ];
+  const badges = [
+    { id: "micro-evolution", name: "Mikro-Evrim Kâşifi" },
+    { id: "kepler-geneticist", name: "Kepler-9 Genetikçisi" },
+    { id: "mutation-detective", name: "Mutasyon Dedektifi" },
+    { id: "dna-codebreaker", name: "DNA Şifre Çözücü" },
+    { id: "biotech-lead-researcher", name: "Biyoteknoloji Baş Araştırmacısı" }
+  ];
   const page = location.pathname.split("/").pop() || "";
   const chapterIndex = chapters.indexOf(page);
   if (chapterIndex < 0) return;
@@ -34,12 +41,19 @@
       redirectToPortal();
       return;
     }
+    if (!/^\d{3,4}$/.test(localStorage.getItem("biyo_okul_no_" + code) || "")) {
+      redirectToPortal();
+      return;
+    }
     const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
     const unlocked = Number.isInteger(saved && saved.unlocked) ? Math.max(0, Math.min(chapters.length - 1, saved.unlocked)) : 0;
     const completed = Array.isArray(saved && saved.completed)
       ? [...new Set(saved.completed.filter(index => Number.isInteger(index) && index >= 0 && index < chapters.length))]
       : [];
-    progress = { unlocked, current: 0, completed, started: Boolean(saved && saved.started) };
+    const storedBadges = Array.isArray(saved && saved.badges)
+      ? saved.badges.filter(id => badges.some(badge => badge.id === id))
+      : completed.map(index => badges[index].id);
+    progress = { unlocked, current: 0, completed, badges: [...new Set(storedBadges)], started: Boolean(saved && saved.started) };
     if (chapterIndex > unlocked) {
       redirectToPortal();
       return;
@@ -58,12 +72,20 @@
 
   window.BiyoProgress = {
     complete() {
-      if (!progress.completed.includes(chapterIndex)) progress.completed.push(chapterIndex);
+      const firstCompletion = !progress.completed.includes(chapterIndex);
+      const badge = badges[chapterIndex];
+      if (firstCompletion) {
+        progress.completed.push(chapterIndex);
+        if (!progress.badges.includes(badge.id)) progress.badges.push(badge.id);
+      }
       const nextIndex = Math.min(chapterIndex + 1, chapters.length - 1);
       progress.unlocked = Math.max(progress.unlocked, nextIndex);
       progress.current = nextIndex;
       progress.started = chapterIndex < chapters.length - 1;
       save();
+      if (firstCompletion && typeof window.biyoLog === "function") {
+        window.biyoLog("bolum_tamamlandi", "rozet:" + badge.name);
+      }
     }
   };
 
