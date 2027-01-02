@@ -371,6 +371,9 @@
       .comms-text { font-size: clamp(14px, 4vw, 17px); }
       .hud-bottom { bottom: calc(8px + env(safe-area-inset-bottom)); width: calc(100vw - 16px); max-height: 17dvh; overflow-y: auto; gap: 5px; }
       .tool-btn { flex: 1 1 44%; justify-content: center; min-height: 44px; padding: 9px 10px; font-size: clamp(13px, 3.7vw, 16px); touch-action: manipulation; }
+      #lab-dialogue-box { position: fixed; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); width: auto; max-height: min(56dvh, calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); overflow-y: auto; z-index: 85; margin: 0; }
+      #lab-dialogue-box .lab-controls { position: sticky; bottom: 0; z-index: 5; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(8, 22, 36, 0), rgba(8, 22, 36, 0.99) 24%); }
+      #btn-intro-next { min-height: 48px; }
       #checklist-panel { top: 29dvh; right: 8px; max-height: 22dvh; overflow-y: auto; }
       #lab-toolbar { top: auto; bottom: calc(45dvh + 12px); left: 8px; width: min(250px, calc(100vw - 16px)); max-height: 18dvh; overflow-y: auto; }
       .modal-backdrop { align-items: flex-start; padding: 8px; }
@@ -619,6 +622,8 @@
         this.ctx = null;
         this.mod = 'studyo';
         this.aktifAudio = null;
+        this.watchdogTimer = null;
+        this.playbackGeneration = 0;
         this.kadinSes = null;
         this.erkekSes = null;
         this._ttsYukle();
@@ -643,6 +648,8 @@
         } catch (_) {}
       }
       sustur() {
+        this.playbackGeneration++;
+        if (this.watchdogTimer) { clearTimeout(this.watchdogTimer); this.watchdogTimer = null; }
         if (this.aktifAudio) {
           try { this.aktifAudio.pause(); this.aktifAudio.currentTime = 0; } catch (_) {}
           this.aktifAudio = null;
@@ -659,7 +666,26 @@
       }
       replikOynat(kim, metin, replikId, onBitis = null, onIlerleme = null, zorlaTts = false) {
         this.sustur();
-        if (this.mod === 'sessiz') { if (onBitis) setTimeout(onBitis, 1800); return; }
+        const playbackGeneration = this.playbackGeneration;
+        if (this.mod === 'sessiz') { if (onBitis) this.watchdogTimer = setTimeout(() => { if (playbackGeneration !== this.playbackGeneration) return; this.watchdogTimer = null; onBitis(); }, 1800); return; }
+        let bitti = false, audio = null, sonAudioZamani = -1;
+        const tamamla = (oynatmayiDurdur = false) => {
+          if (bitti || playbackGeneration !== this.playbackGeneration) return;
+          bitti = true;
+          if (this.watchdogTimer) { clearTimeout(this.watchdogTimer); this.watchdogTimer = null; }
+          if (oynatmayiDurdur) {
+            if (audio) { try { audio.pause(); audio.currentTime = 0; } catch (_) {} }
+            if (this.aktifAudio === audio) this.aktifAudio = null;
+            if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (_) {} }
+          } else if (this.aktifAudio === audio) this.aktifAudio = null;
+          if (onIlerleme) onIlerleme(metin.length);
+          if (onBitis) onBitis();
+        };
+        const watchdogKur = () => {
+          if (bitti || playbackGeneration !== this.playbackGeneration) return;
+          if (this.watchdogTimer) clearTimeout(this.watchdogTimer);
+          this.watchdogTimer = setTimeout(() => tamamla(true), 4000);
+        };
         if ((this.mod === 'tts' || zorlaTts) && window.speechSynthesis) {
           try {
             const u = new SpeechSynthesisUtterance(metin);
@@ -668,29 +694,35 @@
             u.voice = k.cinsiyet === 'erkek' ? this.erkekSes : this.kadinSes;
             u.pitch = kim === 'seda' ? 1.15 : (kim === 'mert' ? 0.92 : 1.04);
             u.rate = kim === 'seda' ? 1.12 : 1.02;
-            u.onboundary = (e) => { if (onIlerleme) onIlerleme(e.charIndex); };
-            u.onend = () => { if (onIlerleme) onIlerleme(metin.length); if (onBitis) onBitis(); };
-            u.onerror = () => { if (onIlerleme) onIlerleme(metin.length); if (onBitis) onBitis(); };
+            u.onstart = watchdogKur;
+            u.onboundary = (e) => { if (onIlerleme) onIlerleme(e.charIndex); watchdogKur(); };
+            u.onend = () => tamamla();
+            u.onerror = () => tamamla();
+            watchdogKur();
             window.speechSynthesis.speak(u);
             return;
           } catch (_) {}
         }
         if (replikId && window.location.protocol !== 'about:' && window.location.protocol !== 'data:') {
-          const qs = window.location.protocol === 'file:' ? '' : '?v=7'; const audio = new Audio(`./assets/sesler/${replikId}.mp3${qs}`);
+          const qs = window.location.protocol === 'file:' ? '' : '?v=7'; audio = new Audio(`./assets/sesler/${replikId}.mp3${qs}`);
           this.aktifAudio = audio;
-          let bitti = false;
+          watchdogKur();
           audio.ontimeupdate = () => {
+            if (bitti || playbackGeneration !== this.playbackGeneration) return;
             if (onIlerleme && Number.isFinite(audio.duration) && audio.duration > 0) {
               onIlerleme(Math.floor((audio.currentTime / audio.duration) * metin.length));
             }
+            if (Number.isFinite(audio.duration) && audio.duration > 0 && audio.currentTime >= audio.duration - 0.12) { audio.pause(); tamamla(); return; }
+            if (audio.currentTime > sonAudioZamani + 0.02) { sonAudioZamani = audio.currentTime; watchdogKur(); }
           };
-          audio.onended = () => { bitti = true; if (onIlerleme) onIlerleme(metin.length); if (onBitis) onBitis(); };
-          const oynatmaHatasi = () => { if (!bitti) { bitti = true; if (onIlerleme) onIlerleme(metin.length); this.konusmaTinisi(kim); if (onBitis) setTimeout(onBitis, 1800); } };
+          audio.onplay = watchdogKur;
+          audio.onended = () => tamamla();
+          const oynatmaHatasi = () => { if (!bitti && playbackGeneration === this.playbackGeneration) { if (this.watchdogTimer) clearTimeout(this.watchdogTimer); if (onIlerleme) onIlerleme(metin.length); this.konusmaTinisi(kim); if (onBitis) this.watchdogTimer = setTimeout(() => tamamla(), 1800); else tamamla(true); } };
           audio.onerror = oynatmaHatasi;
           try { const oynatma = audio.play(); if (oynatma && oynatma.catch) oynatma.catch(oynatmaHatasi); } catch (e) { oynatmaHatasi(); }
         } else {
           this.konusmaTinisi(kim);
-          if (onBitis) setTimeout(onBitis, 1800);
+          if (onBitis) this.watchdogTimer = setTimeout(() => tamamla(), 1800);
         }
       }
       ton(frekans, sure = 0.12, tip = 'sine', sesSev = 0.08, bitis = null) {
@@ -2427,8 +2459,9 @@
     });
     document.getElementById('btn-intro-next').addEventListener('click', () => {
       ses.baslat();
+      ses.sustur();
       if (introSonYanit) {
-        ses.sustur(); document.getElementById('lab-intro').classList.add('hidden');
+        document.getElementById('lab-intro').classList.add('hidden');
         if (state.denemeNo === 0) deneyiBaslat(STRATEJILER.MITOZ); else brifingAc();
       } else if (introAdim < GIRIS_SAHNELERI.length - 1) { introAdim++; introCiz(); }
     });

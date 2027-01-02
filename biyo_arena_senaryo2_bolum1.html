@@ -56,6 +56,7 @@
       transition: opacity 0.8s ease;
     }
     #frost-overlay.active { opacity: 1; }
+    .hidden { display: none !important; }
 
     #three-canvas {
       position: absolute;
@@ -630,12 +631,22 @@
       const generation = ++speechGeneration;
       if (completionTimer) { clearTimeout(completionTimer); completionTimer = null; }
       let completed = false;
+      let lastAudioTime = -1;
       const complete = () => {
         if (completed || generation !== speechGeneration) return;
         completed = true;
         if (completionTimer) { clearTimeout(completionTimer); completionTimer = null; }
         setSpeakBtnState("idle");
         if (onComplete) onComplete();
+      };
+      const armWatchdog = () => {
+        if (completionTimer) clearTimeout(completionTimer);
+        completionTimer = setTimeout(() => {
+          if (generation !== speechGeneration) return;
+          if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
+          try { stopStudioAudio(); window.speechSynthesis.cancel(); } catch (e) {}
+          complete();
+        }, 4000);
       };
       let fullText = cleanForSpeech(htmlText);
       if (choices && choices.length) {
@@ -644,18 +655,11 @@
       }
       lastSpoken = { text: fullText, speaker };
       stopStudioAudio();
-      if (onComplete) {
-        completionTimer = setTimeout(() => {
-          if (generation !== speechGeneration) return;
-          if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
-          try { stopStudioAudio(); window.speechSynthesis.cancel(); } catch (e) {}
-          complete();
-        }, 7500);
-      }
       if (isMuted || !fullText) {
         complete();
         return;
       }
+      armWatchdog();
       if (speakTimer) clearTimeout(speakTimer);
       try { stopStudioAudio(); window.speechSynthesis.cancel(); } catch (e) {}
       const key = `${speaker}_${hashStr(speaker + "|" + fullText)}`;
@@ -667,6 +671,7 @@
         fellBack = true;
         if (!("speechSynthesis" in window)) { complete(); return; }
         try { stopStudioAudio(); window.speechSynthesis.cancel(); window.speechSynthesis.resume(); } catch (e) {}
+        armWatchdog();
       speakTimer = setTimeout(() => {
         if (generation !== speechGeneration) return;
         try {
@@ -677,7 +682,8 @@
           if (v) utter.voice = v;
           utter.pitch = prof.pitch;
           utter.rate = prof.rate;
-          utter.onstart = () => setSpeakBtnState("speaking");
+          utter.onstart = () => { setSpeakBtnState("speaking"); armWatchdog(); };
+          utter.onboundary = armWatchdog;
           utter.onend = () => {
             if (generation !== speechGeneration) return;
             complete();
@@ -694,7 +700,12 @@
         }
       }, 85);
       };
-      audio.onplay = () => { if (generation === speechGeneration) setSpeakBtnState("speaking"); };
+      audio.onplay = () => { if (generation === speechGeneration) { setSpeakBtnState("speaking"); armWatchdog(); } };
+      audio.ontimeupdate = () => {
+        if (generation !== speechGeneration) return;
+        if (Number.isFinite(audio.duration) && audio.duration > 0 && audio.currentTime >= audio.duration - 0.12) { audio.pause(); activeStudioAudio = null; complete(); return; }
+        if (audio.currentTime > lastAudioTime + 0.02) { lastAudioTime = audio.currentTime; armWatchdog(); }
+      };
       audio.onended = () => { if (generation !== speechGeneration) return; activeStudioAudio = null; complete(); };
       audio.onerror = () => runTTS();
       try { const pr = audio.play(); if (pr && pr.catch) pr.catch(() => runTTS()); }
@@ -1319,6 +1330,7 @@
         document.getElementById("btn-next-label").textContent = nextLabel;
         nextBtn.onclick = () => {
           sfxClick();
+          stopSpeech();
           if (onNext) onNext();
         };
       }
@@ -1339,14 +1351,15 @@
       }
       if (onSpeechEnd) {
         let completed = false;
-        let fallbackTimer;
         const finish = () => {
           if (completed) return;
           completed = true;
-          clearTimeout(fallbackTimer);
+          stopSpeech();
           onSpeechEnd();
         };
-        fallbackTimer = setTimeout(finish, Math.max(2400, cleanForSpeech(htmlMsg).length * 125));
+        const nextWrap = document.getElementById("next-wrap");
+        nextWrap.classList.remove("hidden");
+        document.getElementById("btn-next").onclick = () => { sfxClick(); finish(); };
         speakLine(htmlMsg, speakerForVoice, null, finish);
       } else speakLine(htmlMsg, speakerForVoice);
     }

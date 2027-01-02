@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Biyo-Arena — Senaryo 2.3: Gizli Genin Sırrı</title>
   <script src="biyo_progress.js"></script>
   <script>if (!window.BiyoProgress) { document.documentElement.style.display = "none"; window.location.replace("index.html"); }</script>
@@ -48,8 +48,10 @@
       #stage-wrap > header > div:first-child { max-width: 100%; }
       #stage-wrap > header > div:nth-child(2) { gap: 5px; }
       #lab-panel { top: calc(max(7px, env(safe-area-inset-top)) + 94px); left: 8px; width: min(320px, calc(100vw - 16px)); max-height: 39dvh; padding: 10px !important; }
-      #dialogue-dock { left: 8px; right: 8px; bottom: calc(7px + env(safe-area-inset-bottom)); }
-      #dialogue-card { max-height: 34dvh; }
+      #dialogue-dock { position: fixed; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); max-height: min(42dvh, calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); overflow: visible; z-index: 35; align-items: flex-end; }
+      #dialogue-card { max-height: inherit; overflow-y: auto; overscroll-behavior: contain; }
+      #dialogue-dock #next-wrap { position: sticky; bottom: 0; z-index: 3; padding-top: 8px; background: linear-gradient(180deg, rgba(9,18,34,0), rgba(9,18,34,.98) 24%); }
+      #dialogue-dock #btn-next { min-height: 48px; }
       #dialogue-card > div { gap: 9px; padding: 10px; }
       #speaker-avatar-wrap { width: 48px; height: 48px; }
       #speaker-avatar-wrap > span { font-size: 23px; }
@@ -139,7 +141,7 @@
       seda: { name: "Teknisyen Seda", role: "Laboratuvar Teknisyeni", ring: "ring-seda", emoji: "🧰", color: "text-pink-300" }
     };
     const AVATARS = {};
-    let activeStudioAudio = null, isMuted = false, speechGeneration = 0, lastSpoken = { text: "", speaker: "narrator" }, currentUtter = null;
+    let activeStudioAudio = null, isMuted = false, speechGeneration = 0, lastSpoken = { text: "", speaker: "narrator" }, currentUtter = null, speechWatchdogTimer = null;
     let audioCtx = null;
     function initAudio() {
       try { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); } }
@@ -167,6 +169,7 @@
     function setSpeakState(speaking) { const b = document.getElementById("btn-replay-voice"); if (b) b.textContent = speaking ? "🔊 Okuyor…" : "🗣️ Dinle"; }
     function stopSpeech() {
       speechGeneration++;
+      if (speechWatchdogTimer) { clearTimeout(speechWatchdogTimer); speechWatchdogTimer = null; }
       if (activeStudioAudio) { try { activeStudioAudio.pause(); activeStudioAudio.currentTime = 0; } catch (e) {} activeStudioAudio = null; }
       try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
       currentUtter = null; setSpeakState(false);
@@ -184,21 +187,41 @@
       stopSpeech();
       if (isMuted || !fullText) return;
       const generation = speechGeneration, key = `${speaker}_${hashStr(speaker + "|" + cleanForSpeech(htmlText))}`;
+      let lastAudioTime = -1;
+      const armWatchdog = () => {
+        if (speechWatchdogTimer) clearTimeout(speechWatchdogTimer);
+        speechWatchdogTimer = setTimeout(() => { if (generation === speechGeneration) stopSpeech(); }, 4000);
+      };
+      armWatchdog();
       const audio = new Audio(`assets/sesler_s2_b3/${key}.mp3`); activeStudioAudio = audio;
       let fallbackStarted = false;
       const fallbackToTts = () => {
         if (fallbackStarted || generation !== speechGeneration || activeStudioAudio !== audio) return;
         fallbackStarted = true; activeStudioAudio = null;
-        if (!("speechSynthesis" in window)) { setSpeakState(false); return; }
+        if (!("speechSynthesis" in window)) { if (speechWatchdogTimer) { clearTimeout(speechWatchdogTimer); speechWatchdogTimer = null; } setSpeakState(false); return; }
         const utter = new SpeechSynthesisUtterance(fullText); utter.lang = "tr-TR";
         const voice = pickTurkishVoice(speaker); if (voice) utter.voice = voice;
         utter.pitch = speaker === "kaan" ? .86 : (speaker === "seda" || speaker === "elif" ? 1.18 : 1.02);
         utter.rate = speaker === "mert" ? 1.06 : 1;
-        utter.onstart = () => setSpeakState(true); utter.onend = () => setSpeakState(false); utter.onerror = () => setSpeakState(false);
-        currentUtter = utter; try { window.speechSynthesis.speak(utter); } catch (e) { setSpeakState(false); }
+        const finishTts = () => { if (generation !== speechGeneration) return; if (speechWatchdogTimer) { clearTimeout(speechWatchdogTimer); speechWatchdogTimer = null; } currentUtter = null; setSpeakState(false); };
+        utter.onstart = () => { if (generation === speechGeneration) { setSpeakState(true); armWatchdog(); } };
+        utter.onboundary = () => { if (generation === speechGeneration) armWatchdog(); };
+        utter.onend = finishTts; utter.onerror = finishTts;
+        currentUtter = utter; try { window.speechSynthesis.speak(utter); armWatchdog(); } catch (e) { finishTts(); }
       };
-      audio.onplay = () => setSpeakState(true);
-      audio.onended = () => { if (activeStudioAudio === audio) activeStudioAudio = null; setSpeakState(false); };
+      audio.onplay = () => { if (generation === speechGeneration) { setSpeakState(true); armWatchdog(); } };
+      audio.ontimeupdate = () => {
+        if (generation !== speechGeneration) return;
+        if (Number.isFinite(audio.duration) && audio.duration > 0 && audio.currentTime >= audio.duration - 0.12) {
+          audio.pause();
+          if (speechWatchdogTimer) { clearTimeout(speechWatchdogTimer); speechWatchdogTimer = null; }
+          if (activeStudioAudio === audio) activeStudioAudio = null;
+          setSpeakState(false);
+          return;
+        }
+        if (audio.currentTime > lastAudioTime + 0.02) { lastAudioTime = audio.currentTime; armWatchdog(); }
+      };
+      audio.onended = () => { if (generation !== speechGeneration) return; if (speechWatchdogTimer) { clearTimeout(speechWatchdogTimer); speechWatchdogTimer = null; } if (activeStudioAudio === audio) activeStudioAudio = null; setSpeakState(false); };
       audio.onerror = fallbackToTts;
       try { const playback = audio.play(); if (playback && playback.catch) playback.catch(fallbackToTts); }
       catch (e) { fallbackToTts(); }
@@ -334,7 +357,7 @@
       const content = document.createElement("div"); content.className = "text-xs text-slate-200 leading-relaxed"; content.innerHTML = html; panel.appendChild(content);
       if (actions.length) {
         const row = document.createElement("div"); row.className = "mt-3 space-y-2";
-        actions.forEach(action => { const button = document.createElement("button"); button.type = "button"; button.className = "hit-target w-full text-left px-3 py-2 rounded-xl border border-cyan-400/35 bg-slate-900/90 hover:bg-cyan-500/20 text-xs font-bold text-slate-100 transition disabled:opacity-45 disabled:cursor-not-allowed"; button.textContent = action.label; button.disabled = !!action.disabled; button.addEventListener("click", () => { playClickTone(); action.onClick(); }); row.appendChild(button); });
+        actions.forEach(action => { const button = document.createElement("button"); button.type = "button"; button.className = "hit-target w-full text-left px-3 py-2 rounded-xl border border-cyan-400/35 bg-slate-900/90 hover:bg-cyan-500/20 text-xs font-bold text-slate-100 transition disabled:opacity-45 disabled:cursor-not-allowed"; button.textContent = action.label; button.disabled = !!action.disabled; button.addEventListener("click", () => { playClickTone(); stopSpeech(); action.onClick(); }); row.appendChild(button); });
         panel.appendChild(row);
       }
     }
@@ -352,7 +375,7 @@
         nextWrap.classList.add("hidden");
         choices.forEach((choice, index) => { const button = document.createElement("button"); button.type = "button"; button.className = "hit-target w-full text-left px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-cyan-500/20 border border-slate-600/70 hover:border-cyan-400/70 text-xs text-slate-100 flex gap-2"; button.innerHTML = `<span class="text-cyan-300 font-extrabold">${String.fromCharCode(65 + index)}</span><span>${choice.label}</span>`; button.addEventListener("click", () => { playClickTone(); choice.onSelect(); }); choicesNode.appendChild(button); });
       } else if (hideNext) nextWrap.classList.add("hidden");
-      else { nextWrap.classList.remove("hidden"); const button = document.getElementById("btn-next"); button.textContent = nextLabel; button.onclick = () => { playClickTone(); if (onNext) onNext(); }; }
+      else { nextWrap.classList.remove("hidden"); const button = document.getElementById("btn-next"); button.textContent = nextLabel; button.onclick = () => { playClickTone(); stopSpeech(); if (onNext) onNext(); }; }
     }
     function normalizedGenotype(value) { return (value || "").trim().replace(/\s/g, "").toLowerCase(); }
 
